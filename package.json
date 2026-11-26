@@ -1,7 +1,7 @@
 {
-  "name": "sean-training-program",
+  "name": "john-family-fitness",
   "private": true,
-  "description": "John family training tracker (GitHub Pages + Firebase)",
+  "description": "John Family Fitness: training plans, check-ins and a family leaderboard (GitHub Pages + Firebase)",
   "scripts": {
     "serve": "npx --yes http-server@14.1.1 . -p 5500 -c-1",
     "emulators": "firebase emulators:start --only firestore,auth --project sean-mb-dev-program",

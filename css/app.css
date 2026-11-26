@@ -310,3 +310,39 @@
     .board-hint { flex-basis: 100%; order: 3; }
     .board-name small { display: none; }
   }
+
+  /* ---- Design review fixes (web-design-guidelines) ---- */
+  html { scroll-padding-top: calc(170px + env(safe-area-inset-top, 0px)); } /* keep focused fields clear of the sticky bar */
+  button, a, select, input, label { touch-action: manipulation; }
+  body { -webkit-tap-highlight-color: rgba(31, 79, 216, 0.15); }
+  :focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; border-radius: 4px; }
+  .stat b, .board-pct, .board-rank, .ex-dose, .cal-cell { font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { text-wrap: balance; }
+  @media (hover: hover) {
+    .act-btn:hover, .family-tab:hover, .phase-btn:hover, .auth-btn:hover, .cal-nav-btn:hover, .suggest-dismiss:hover { border-color: var(--cobalt); }
+    .complete-btn:not(:disabled):hover { background: var(--ok-soft); }
+    .video-btn:hover, .suggest-btn:hover { filter: brightness(1.1); }
+    .backdate-link:hover, .watch-link:hover { text-decoration: underline; }
+  }
+  /* Finger-sized tap targets (44px) on touch screens */
+  @media (pointer: coarse) {
+    .family-tab, .phase-btn, .video-btn, .auth-btn, .suggest-btn, .suggest-dismiss { min-height: 44px; }
+    .cal-nav-btn { width: 44px; height: 44px; }
+    .log-remove { min-width: 44px; min-height: 44px; padding: 0; }
+    .backdate-link, .ex-media .watch-link { display: inline-flex; align-items: center; min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  }
+
+  /* ---- John Family Fitness brand + welcome ---- */
+  .brand-bar { padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px; background: var(--cobalt); color: #fff; }
+  .brand { display: flex; align-items: center; gap: 8px; max-width: 880px; margin: 0 auto; font-family: "Oswald", sans-serif; font-weight: 600; font-size: 0.95rem; letter-spacing: 0.02em; }
+  .brand img { border-radius: 5px; }
+  .brand-bar + .loading-note { margin: 40px auto; text-align: center; color: var(--ink-soft); }
+  .loading-note[hidden] { display: none; }
+  .welcome-hero { border-bottom: 0; padding-bottom: 48px; }
+  .welcome-msg { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--flame); border-radius: 6px; padding: 12px 14px; max-width: 62ch; }
+  .welcome-actions { margin: 8px 0 10px; }
+  .welcome-actions .auth-btn { font-size: 0.95rem; padding: 12px 20px; }
+  .welcome-note { font-size: 0.85rem; color: var(--ink-soft); }

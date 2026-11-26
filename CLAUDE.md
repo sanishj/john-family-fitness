@@ -1,9 +1,9 @@
-# Sean's Middle Blocker Training Tracker
+# John Family Fitness
 
-A 12-week gym program tracker for Sean John (Middle Blocker, USA Volleyball U17). Sean logs workouts and vertical jump numbers; his dad Sanish views progress read-only.
+The John family's training app: each member has their own plan and check-ins, plus a family leaderboard. Started as Sean's Middle Blocker tracker (his page keeps that program and heading).
 
-- Live: https://sanishj.github.io/sean-training-program/ (GitHub Pages, `main` branch, repo root)
-- Repo: `sanishj/sean-training-program`
+- Live: https://sanishj.github.io/john-family-fitness/ (GitHub Pages, `main` branch, repo root). The old `sean-training-program` address is a separate tiny repo that only forwards here.
+- Repo: `sanishj/john-family-fitness` (renamed from `sean-training-program`)
 - Firebase project: `sean-mb-dev-program` (Spark/free tier; keep it that way, no billing)
 
 ## Who I'm working with
@@ -13,6 +13,8 @@ Sanish is not a developer. Spell out steps, explain what a command does before r
 - Vanilla HTML/CSS/JS: `index.html` (markup), `css/app.css`, `js/app.js`, loaded with plain `<link>`/`<script>` tags. No framework, no build step, no bundler. The app is being expanded to the whole family; the agreed plan (multi-member, `allowedUsers` in Firestore, `sessions` data model, leaderboard) splits code further into `js/*.js` and `plans/<member>.js`.
 - Firebase **compat** SDK v10.12.2 via `<script>` tags from gstatic (namespaced `firebase.*` API, not ES modules).
 - The Firebase `apiKey` is a public project identifier, not a secret. GitHub secret scanning flagged it once; that was a false positive. Access control lives in `firestore.rules`.
+- Signed-out visitors and unknown accounts see the `#welcome` landing (member.js `showWelcome`); Sean's page (`#seanPage`) only shows when signed in. Brand bar + `icon.svg`, PNG icons and `manifest.webmanifest` give the home-screen name "Family Fitness". Don't add `apple-mobile-web-app-capable`: full-screen iOS web apps break the Google sign-in pop-up.
+- Design review: project skill `.claude/skills/web-design-guidelines` (Vercel's Web Interface Guidelines, pinned + checksummed). Run it on UI changes; fixes so far live in the "Design review fixes" block at the end of `css/app.css`.
 - Design: CSS custom properties for light/dark (`prefers-color-scheme` + `data-theme` override), Oswald + Work Sans, mobile-first with iOS safe-area insets.
 
 ## Access model

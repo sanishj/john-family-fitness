@@ -8,6 +8,8 @@
   var bar = document.getElementById('familyBar');
   var page = document.getElementById('memberPage');
   var seanPage = document.getElementById('seanPage');
+  var welcome = document.getElementById('welcome');
+  var loadingNote = document.getElementById('loadingNote');
 
   // ---- who's signed in, and what are we showing ----
   var me = null;          // { memberId, role } of the signed-in person
@@ -28,11 +30,15 @@
   C.auth.onAuthStateChanged(function(user){
     var gen = ++authGen;
     stopListening();
-    if (!user) { me = null; showSean(); bar.hidden = true; return; }
+    if (!user) { me = null; bar.hidden = true; showWelcome(null); return; }
     C.lookupMember(user).then(function(member){
       if (gen !== authGen) return;
       me = member;
-      if (!member) { showSean(); bar.hidden = true; return; }
+      if (!member) {
+        bar.hidden = true;
+        showWelcome('John Family Fitness isn’t set up for ' + user.email + '. Sign out, then sign in with the Google account the family set up for you.', true);
+        return;
+      }
       var own = PLANS[member.memberId] ? member.memberId : null;
       if (member.role === 'admin') {
         var saved = null;
@@ -42,7 +48,9 @@
         switchTo(start);
       } else {
         bar.hidden = true;
-        if (own) switchTo(own); else showSean();
+        if (own) switchTo(own);
+        else if (member.memberId === 'sean') showSean();
+        else showWelcome('Hi ' + (MEMBER_LABELS[member.memberId] || 'there') + '! Your own plan is coming soon. Check out the family leaderboard above in the meantime.', true);
       }
     });
   });
@@ -71,8 +79,31 @@
     window.scrollTo(0, 0);
   });
 
+  // Landing for signed-out visitors, unknown accounts, and family members
+  // whose plan isn't built yet. Sean's program is only shown when signed in.
+  function showWelcome(msg, signedIn){
+    viewing = null; plan = null;
+    loadingNote.hidden = true;
+    page.hidden = true; page.innerHTML = '';
+    seanPage.hidden = true;
+    welcome.hidden = false;
+    var m = document.getElementById('welcomeMsg');
+    m.hidden = !msg; m.textContent = msg || '';
+    document.getElementById('welcomeActions').innerHTML = signedIn
+      ? '<button class="auth-btn" type="button" data-welcome="out">Sign out</button>'
+      : '<button class="auth-btn google" type="button" data-welcome="in">Sign in with Google</button>';
+  }
+  welcome.addEventListener('click', function(ev){
+    var b = ev.target.closest('[data-welcome]');
+    if (!b) return;
+    if (b.getAttribute('data-welcome') === 'out') C.auth.signOut();
+    else C.auth.signInWithPopup(C.provider).catch(function(err){ alert('Sign-in didn’t finish: ' + err.message + ' Try again, and allow pop-ups for this site.'); });
+  });
+
   function showSean(){
     viewing = 'sean'; plan = null;
+    loadingNote.hidden = true;
+    welcome.hidden = true;
     page.hidden = true; page.innerHTML = '';
     seanPage.hidden = false;
   }
@@ -84,6 +115,8 @@
     canEdit = !!(me && me.memberId === id);
     state = { sessions: [], phase: '1', startDate: null, dismissedPhaseSuggestion: null };
     ui = { activity: plan.defaultActivity, slot: null, calOffset: 0 };
+    loadingNote.hidden = true;
+    welcome.hidden = true;
     seanPage.hidden = true;
     page.hidden = false;
     buildPage();
@@ -325,7 +358,7 @@
         '<div class="next-card">' +
           '<div class="next-head"><span class="day-tag">' + w.icon + ' ' + slot + '</span><div><h3>' + esc(w.name) + (planLocations().length > 1 ? ' — ' + esc(act.label) + ' version' : '') + '</h3><p class="next-focus">' + esc(w.focus) + '</p></div></div>' +
           (slot === next ? '<p class="next-note">This is your <b>next workout</b> in the rotation.</p>' : '<p class="next-note">You picked a different workout than the next one up (' + next + '). That’s fine — the rotation continues from whatever you log.</p>') +
-          '<label class="slot-pick">Doing a different one? <select data-role="slotSelect"' + dis + '>' + opts + '</select></label>' +
+          '<label class="slot-pick">Doing a different one? <select name="workout" data-role="slotSelect"' + dis + '>' + opts + '</select></label>' +
           workoutHtml(slot, act.location) +
           '<button class="complete-btn" type="button" data-role="logBtn"' + dis + '><span class="check">✓</span>Log ' + slot + ' · ' + esc(w.name) + ' (' + esc(act.label) + ') done</button>' +
           backdateHtml() +
@@ -335,9 +368,9 @@
         '<div class="next-card">' +
           '<p class="next-note">' + esc(act.blurb || 'Walks, bike rides, a hike — anything active.') + ' It counts toward your week, and it <b>never changes</b> your workout rotation.</p>' +
           '<div class="free-grid">' +
-            (activityTypes(act).length ? '<label>What did you do? <select data-role="freeType"' + dis + '>' + activityTypes(act).map(function(t){ return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label>' : '') +
-            '<label>Minutes <input type="number" inputmode="numeric" min="1" max="600" placeholder="30" data-role="freeMin"' + dis + '></label>' +
-            '<label class="free-note">Note (optional) <input type="text" maxlength="80" placeholder="' + esc(act.notePlaceholder || 'e.g. 2 miles with the dog') + '" data-role="freeNote"' + dis + '></label>' +
+            (activityTypes(act).length ? '<label>What did you do? <select name="activityType" data-role="freeType"' + dis + '>' + activityTypes(act).map(function(t){ return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label>' : '') +
+            '<label>Minutes <input type="number" inputmode="numeric" min="1" max="600" placeholder="30…" name="minutes" autocomplete="off" data-role="freeMin"' + dis + '></label>' +
+            '<label class="free-note">Note (optional) <input type="text" maxlength="80" name="note" autocomplete="off" placeholder="' + esc(act.notePlaceholder || 'e.g. 2 miles with the dog') + '…" data-role="freeNote"' + dis + '></label>' +
           '</div>' +
           '<button class="complete-btn" type="button" data-role="logBtn"' + dis + '><span class="check">✓</span>Log ' + esc(act.label) + '</button>' +
           backdateHtml() +
@@ -349,7 +382,7 @@
   function backdateHtml(){
     if (!canEdit) return '';
     return '<div class="backdate"><button type="button" class="backdate-link" data-role="bdLink">Did this on another day?</button>' +
-      '<div class="backdate-form" data-role="bdForm" hidden><label>When did you do it?<input type="datetime-local" class="backdate-input" data-role="bdInput"></label>' +
+      '<div class="backdate-form" data-role="bdForm" hidden><label>When did you do it?<input type="datetime-local" class="backdate-input" name="whenDone" data-role="bdInput"></label>' +
       '<p class="backdate-hint">Then tap the green Log button above.</p>' +
       '<div class="backdate-actions"><button type="button" class="suggest-dismiss" data-role="bdCancel">Use right now instead</button></div>' +
       '<p class="backdate-msg" role="status" data-role="bdMsg"></p></div></div>';

@@ -3,7 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Middle Blocker Development Program</title>
+<title>John Family Fitness</title>
+<meta name="description" content="The John family's training plans, check-ins and leaderboard.">
+<meta name="theme-color" content="#F6F5F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12151A" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Family Fitness"><link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -25,6 +31,23 @@
 </head>
 <body>
 
+<div class="brand-bar"><span class="brand"><img src="icon.svg" alt="" width="22" height="22"> John Family Fitness</span></div>
+
+<!-- Shown until sign-in finishes, then replaced by the right page -->
+<p class="loading-note" id="loadingNote">Loading…</p>
+
+<!-- Signed-out / not-set-up landing (driven by member.js) -->
+<div id="welcome" hidden>
+  <div class="hero welcome-hero"><div class="hero-inner">
+    <p class="eyebrow">Train together · track together</p>
+    <h1>John Family Fitness</h1>
+    <p class="sub">Your own training plan, quick workout check-ins, and a family leaderboard to keep everyone moving.</p>
+    <p class="welcome-msg" id="welcomeMsg" role="status" hidden></p>
+    <div class="welcome-actions" id="welcomeActions"></div>
+    <p class="welcome-note">Use the Google account the family set up for you.</p>
+  </div></div>
+</div>
+
 <!-- Family leaderboard (filled by leaderboard.js once a family member signs in) -->
 <section class="family-board" id="familyBoard" hidden></section>
 
@@ -35,7 +58,7 @@
 <div id="memberPage" hidden></div>
 
 <!-- Sean's program (static page, driven by js/app.js) -->
-<div id="seanPage">
+<div id="seanPage" hidden>
 
 <div class="hero">
   <div class="hero-inner">
@@ -268,10 +291,10 @@
   </ul>
   <p>Enter the result below — it saves to your account automatically.</p>
   <div class="vj-grid">
-    <div class="vj-cell"><label>Week 1</label><input type="number" inputmode="decimal" id="vj1" placeholder="in" disabled></div>
-    <div class="vj-cell"><label>Week 4</label><input type="number" inputmode="decimal" id="vj4" placeholder="in" disabled></div>
-    <div class="vj-cell"><label>Week 8</label><input type="number" inputmode="decimal" id="vj8" placeholder="in" disabled></div>
-    <div class="vj-cell"><label>Week 12</label><input type="number" inputmode="decimal" id="vj12" placeholder="in" disabled></div>
+    <div class="vj-cell"><label for="vj1">Week 1</label><input type="number" inputmode="decimal" id="vj1" name="vj1" autocomplete="off" placeholder="in…" disabled></div>
+    <div class="vj-cell"><label for="vj4">Week 4</label><input type="number" inputmode="decimal" id="vj4" name="vj4" autocomplete="off" placeholder="in…" disabled></div>
+    <div class="vj-cell"><label for="vj8">Week 8</label><input type="number" inputmode="decimal" id="vj8" name="vj8" autocomplete="off" placeholder="in…" disabled></div>
+    <div class="vj-cell"><label for="vj12">Week 12</label><input type="number" inputmode="decimal" id="vj12" name="vj12" autocomplete="off" placeholder="in…" disabled></div>
   </div>
   <p class="vj-delta" id="vjDelta"></p>
 </section>
@@ -309,7 +332,7 @@
 
 </div><!-- /seanPage -->
 
-<div id="toast" class="toast"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="js/core.js"></script>
 <script src="plans/sanish.js"></script>

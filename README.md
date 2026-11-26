@@ -1,12 +1,15 @@
-# sean-training-program
+# John Family Fitness
 
-Sean's 12-week Middle Blocker training tracker. Live at https://sanishj.github.io/sean-training-program/
+The John family's training plans, workout check-ins and leaderboard.
+Live at https://sanishj.github.io/john-family-fitness/ (the old `sean-training-program` address forwards here).
 
 ## Run it on your computer
 ```
 npm run serve
 ```
-Then open http://localhost:5500. Local runs use a separate test record (`sean-dev`) and show a red **TEST DATA** badge, so nothing you click touches Sean's real history.
+Then open http://localhost:5500. Local runs use separate test records (`<name>-dev`) and show a red badge, so nothing you click touches real history.
+
+For a fully fake setup (fake accounts, fake data), run `npm run emulators`, then `npm run seed`, and open http://localhost:5500/?emulator=1.
 
 ## Publish a change
 ```
@@ -16,8 +19,5 @@ git push
 ```
 GitHub Pages updates the live site in about a minute.
 
-## Change who can sign in
-Edit the emails in both `index.html` (`OWNER_EMAIL`, `VIEWER_EMAILS`) and `firestore.rules`, push, then:
-```
-npm run deploy:rules
-```
+## Who can sign in
+Family members are listed in Firestore under `allowedUsers/{email}` (`memberId`, `role`), edited in the Firebase console. No emails live in this code. Security rules: `firestore.rules` (test with `npm run test:rules`, deploy with `npm run deploy:rules`).

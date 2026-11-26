@@ -425,7 +425,7 @@
       '<button type="button" class="backdate-link">Did this on another day?</button>' +
       '<div class="backdate-form" hidden>' +
         '<label>When did you do ' + labelFor(day) + '?' +
-          '<input type="datetime-local" class="backdate-input"></label>' +
+          '<input type="datetime-local" class="backdate-input" name="whenDone"></label>' +
         '<div class="backdate-actions">' +
           '<button type="button" class="backdate-save auth-btn">Log it</button>' +
           '<button type="button" class="backdate-cancel suggest-dismiss">Cancel</button>' +
