@@ -143,15 +143,24 @@
     var i = plan.rotation.indexOf(last.slot);
     return plan.rotation[(i + 1) % plan.rotation.length];
   }
+  // Weekly targets: plan.weeklyGoals = [{ kind, target, icon }], or the
+  // simple plan.weeklyGoal = N plan workouts.
+  function weeklyGoals(){ return plan.weeklyGoals || [{ kind: 'plan', target: plan.weeklyGoal, icon: '' }]; }
+  function activityTypes(act){ return act.types || (act.kind === 'freestyle' ? plan.freestyleTypes || [] : []); }
   function activityById(id){ return plan.activities.filter(function(a){ return a.id === id; })[0]; }
-  function sessionIcon(s){ return s.kind === 'plan' ? (plan.workouts[s.slot] || {}).icon || '' : plan.freestyleIcon; }
+  // Non-plan sessions (freestyle, practice, fun) record which activity they
+  // came from; older freestyle entries only have kind, so fall back to that.
+  function activityForSession(s){
+    return activityById(s.activity) || plan.activities.filter(function(a){ return a.kind === s.kind; })[0] || {};
+  }
+  function sessionIcon(s){ return s.kind === 'plan' ? (plan.workouts[s.slot] || {}).icon || '' : (activityForSession(s).icon || plan.freestyleIcon || ''); }
   function sessionLabel(s){
     if (s.kind === 'plan') {
       var w = plan.workouts[s.slot] || {};
       var loc = activityById(s.location) || {};
       return s.slot + ' · ' + (w.name || '') + (loc.label ? ' (' + loc.label + ')' : '');
     }
-    return (s.type || 'Freestyle') + (s.minutes ? ' · ' + s.minutes + ' min' : '');
+    return (s.type || activityForSession(s).label || 'Freestyle') + (s.minutes ? ' · ' + s.minutes + ' min' : '');
   }
 
   // ---- page skeleton (built once per member; dynamic parts refreshed) ----
@@ -232,7 +241,7 @@
           '<div class="cal-grid" data-role="calGrid"></div>' +
           '<p style="margin-top:10px;font-size:0.82rem;color:var(--ink-soft);">' +
             p.rotation.map(function(k){ return p.workouts[k].icon + ' ' + k + ' ' + esc(p.workouts[k].name); }).join(' &nbsp; ') +
-            ' &nbsp; ' + p.freestyleIcon + ' Freestyle</p>' +
+            ' &nbsp; ' + p.activities.filter(function(a){ return a.kind !== 'plan'; }).map(function(a){ return a.icon + ' ' + esc(a.label); }).join(' &nbsp; ') + '</p>' +
         '</div>' +
       '</section>' +
 
@@ -306,11 +315,11 @@
         '<div class="next-card">' +
           '<p class="next-note">' + esc(act.blurb || 'Walks, bike rides, a hike — anything active.') + ' It counts toward your week, and it <b>never changes</b> your workout rotation.</p>' +
           '<div class="free-grid">' +
-            '<label>What did you do? <select data-role="freeType"' + dis + '>' + plan.freestyleTypes.map(function(t){ return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
+            (activityTypes(act).length ? '<label>What did you do? <select data-role="freeType"' + dis + '>' + activityTypes(act).map(function(t){ return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label>' : '') +
             '<label>Minutes <input type="number" inputmode="numeric" min="1" max="600" placeholder="30" data-role="freeMin"' + dis + '></label>' +
-            '<label class="free-note">Note (optional) <input type="text" maxlength="80" placeholder="e.g. 2 miles with the dog" data-role="freeNote"' + dis + '></label>' +
+            '<label class="free-note">Note (optional) <input type="text" maxlength="80" placeholder="' + esc(act.notePlaceholder || 'e.g. 2 miles with the dog') + '" data-role="freeNote"' + dis + '></label>' +
           '</div>' +
-          '<button class="complete-btn" type="button" data-role="logBtn"' + dis + '><span class="check">✓</span>Log freestyle</button>' +
+          '<button class="complete-btn" type="button" data-role="logBtn"' + dis + '><span class="check">✓</span>Log ' + esc(act.label) + '</button>' +
           backdateHtml() +
         '</div>';
     }
@@ -346,8 +355,9 @@
       s.location = act.location;
     } else {
       var mins = parseInt(q('freeMin').value, 10);
-      s.kind = 'freestyle';
-      s.type = q('freeType').value;
+      s.kind = act.kind;
+      s.activity = act.id;
+      if (q('freeType')) s.type = q('freeType').value;
       if (mins > 0 && mins <= 600) s.minutes = mins;
       var note = q('freeNote').value.trim();
       if (note) s.note = note.slice(0, 80);
@@ -503,11 +513,19 @@
 
   function refreshStats(){
     var wk = thisWeek();
-    var planCount = wk.filter(function(s){ return s.kind === 'plan'; }).length;
-    var freeCount = wk.filter(function(s){ return s.kind !== 'plan'; }).length;
+    var goals = weeklyGoals();
+    var goalKinds = goals.map(function(g){ return g.kind; });
+    var freeCount = wk.filter(function(s){ return goalKinds.indexOf(s.kind) === -1; }).length;
     var nx = nextUpSlot();
-    page.querySelector('[data-stat="week"]').textContent = planCount + ' / ' + plan.weeklyGoal;
-    page.querySelector('[data-stat="next"]').textContent = plan.workouts[nx].icon + ' ' + nx + ' · ' + plan.workouts[nx].name;
+    page.querySelector('[data-stat="week"]').textContent = goals.map(function(g){
+      var n = wk.filter(function(s){ return s.kind === g.kind; }).length;
+      return (goals.length > 1 ? g.icon + ' ' : '') + n + '/' + g.target;
+    }).join(' · ');
+    // Short in the sticky bar (it has to fit a phone); full name as a tooltip
+    // and in the workout card.
+    var nextEl = page.querySelector('[data-stat="next"]');
+    nextEl.textContent = plan.workouts[nx].icon + ' ' + nx;
+    nextEl.title = nx + ' · ' + plan.workouts[nx].name;
     page.querySelector('[data-stat="free"]').textContent = freeCount;
     page.querySelector('[data-stat="total"]').textContent = state.sessions.length;
   }
