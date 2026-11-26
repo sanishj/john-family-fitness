@@ -175,6 +175,9 @@
     }).join('');
     var whoTitle = canEdit ? '' : '<p class="viewing-note">You’re viewing ' + esc(p.name) + '’s plan (read-only).</p>';
 
+    var secNo = 0;
+    function num(){ secNo++; return secNo < 10 ? '0' + secNo : String(secNo); }
+
     page.innerHTML =
       '<div class="hero"><div class="hero-inner">' +
         '<p class="eyebrow">' + esc(p.eyebrow) + '</p>' +
@@ -195,14 +198,14 @@
 
       '<div class="wrap">' + whoTitle +
       '<section>' +
-        '<div class="section-head"><span class="section-num">01</span><h2>Log a workout</h2></div>' +
+        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>Log a workout</h2></div>' +
         '<p class="log-q">' + esc(p.activityQuestion || 'Where are you working out?') + '</p>' +
         '<div class="act-picker" role="group" aria-label="' + esc(p.activityQuestion || 'Where are you working out?') + '">' + actBtns + '</div>' +
         '<div class="log-panel" data-role="logPanel"></div>' +
       '</section>' +
 
       '<section>' +
-        '<div class="section-head"><span class="section-num">02</span><h2>How the plan works</h2></div>' +
+        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>How the plan works</h2></div>' +
         p.why.map(function(t){ return '<p>' + esc(t) + '</p>'; }).join('') +
         '<div class="phases">' + phaseCards + '</div>' +
         '<div class="phase-suggest" data-role="suggest" style="display:none;"><span class="suggest-text"></span>' +
@@ -211,30 +214,40 @@
       '</section>' +
 
       '<section>' +
-        '<div class="section-head"><span class="section-num">03</span><h2>Warm-up — every session</h2></div>' +
+        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>Warm-up — every session</h2></div>' +
         '<ul class="plain">' + p.warmup.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
       '</section>' +
 
       '<section>' +
-        '<div class="section-head"><span class="section-num">04</span><h2>The ' + (NUMBER_WORDS[p.rotation.length] || p.rotation.length) + ' workouts</h2></div>' +
+        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>The ' + (NUMBER_WORDS[p.rotation.length] || p.rotation.length) + ' workouts</h2></div>' +
         (planLocations().length > 1 ? '<p>Showing the <b data-role="locName"></b> version. Switch ' + planLocations().map(function(a){ return esc(a.label); }).join(' / ') + ' in section 01 to see the other.</p>' : '<span data-role="locName" hidden></span>') +
         '<div class="legend"><span><span class="dot p1"></span>Phase 1 (wk 1–4)</span><span><span class="dot p2"></span>Phase 2 (wk 5–8)</span><span><span class="dot p3"></span>Phase 3 (wk 9–12)</span></div>' +
         '<div data-role="allWorkouts"></div>' +
       '</section>' +
 
       '<section>' +
-        '<div class="section-head"><span class="section-num">05</span><h2>Cooldown + safety</h2></div>' +
+        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>Cooldown + safety</h2></div>' +
         '<ul class="plain">' + p.cooldown.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
         '<div class="callout"><h3>Train smart</h3><ul class="plain">' + p.safety.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' +
       '</section>' +
 
+      (p.extraSections || []).map(function(x){
+        return '<section><div class="section-head"><span class="section-num">' + num() + '</span><h2>' + esc(x.title) + '</h2></div>' +
+          (x.intro ? '<p>' + esc(x.intro) + '</p>' : '') +
+          '<div class="ex-list">' + x.items.map(function(it){
+            return '<div class="ex-card"><div class="ex-top"><span class="ex-name">' + esc(it.name) + '</span>' + (it.dose ? '<span class="ex-dose"><b>' + esc(it.dose) + '</b></span>' : '') + '</div>' +
+              '<div class="cue">' + esc(it.how) + '</div>' +
+              (it.search ? '<div class="ex-media"><a class="watch-link" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(it.search) + '" target="_blank" rel="noopener">▶ Watch examples</a></div>' : '') + '</div>';
+          }).join('') + '</div></section>';
+      }).join('') +
+
       '<section>' +
-        '<div class="section-head"><span class="section-num">06</span><h2>Equipment</h2></div>' +
+        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>Equipment</h2></div>' +
         p.equipment.map(function(e){ return '<p><b>' + esc(e.label) + ':</b> ' + esc(e.text) + '</p>'; }).join('') +
       '</section>' +
 
       '<section>' +
-        '<div class="section-head"><span class="section-num">07</span><h2>Calendar</h2></div>' +
+        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>Calendar</h2></div>' +
         '<div class="cal-card"><div class="cal-nav">' +
           '<button class="cal-nav-btn" type="button" data-cal="-1">‹</button><div class="cal-month-label" data-role="calLabel"></div>' +
           '<button class="cal-nav-btn" type="button" data-cal="1">›</button></div>' +
@@ -246,7 +259,7 @@
       '</section>' +
 
       '<section>' +
-        '<div class="section-head"><span class="section-num">08</span><h2>Activity log</h2></div>' +
+        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>Activity log</h2></div>' +
         '<div data-role="log"></div>' +
       '</section>' +
       '</div>';
