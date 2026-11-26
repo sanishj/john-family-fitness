@@ -14,21 +14,24 @@
   };
 
   // =====================================================================
-  // 2) Sean's account can sign in AND edit (check off days, change phase,
-  //    log jump numbers). Anyone listed in VIEWER_EMAILS can sign in and
-  //    see live progress, but cannot change anything \u2014 enforced here
-  //    AND in the Firestore security rule.
+  // 2) Who can sign in, and as whom, lives in Firestore at
+  //    allowedUsers/{email} = { memberId, role: "member" | "admin" }
+  //    (edited only in the Firebase console, so emails stay out of this
+  //    public code). This page is Sean's program: Sean edits it; the admin
+  //    sees it read-only. Enforced here AND in firestore.rules.
   // =====================================================================
-  var OWNER_EMAIL = "onlyseanjohn@gmail.com";
-  var VIEWER_EMAILS = ["sanishj@gmail.com"];
-  // Local testing (localhost) uses a separate "sean-dev" record so test
-  // clicks never touch Sean's real history. The live site always uses "sean".
+  var PAGE_MEMBER = "sean";
+  // Local testing (localhost) uses a separate "<member>-dev" record so test
+  // clicks never touch real history. The live site always uses the real one.
   var IS_LOCAL = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  var SHARED_DOC_ID = IS_LOCAL ? "sean-dev" : "sean"; // one shared record both of you read from
+  // ?emulator=1 on localhost talks to the local Firebase emulator instead
+  // of the real project (fake accounts, fake data) for automated testing.
+  var USE_EMULATOR = IS_LOCAL && /[?&]emulator=1\b/.test(location.search);
+  var SHARED_DOC_ID = IS_LOCAL ? PAGE_MEMBER + "-dev" : PAGE_MEMBER;
   if (IS_LOCAL) {
     var badge = document.createElement('div');
     badge.className = 'test-badge';
-    badge.textContent = 'TEST DATA (sean-dev)';
+    badge.textContent = USE_EMULATOR ? 'EMULATOR (' + SHARED_DOC_ID + ')' : 'TEST DATA (' + SHARED_DOC_ID + ')';
     document.body.appendChild(badge);
   }
 
@@ -37,13 +40,21 @@
   var db = firebase.firestore();
   var provider = new firebase.auth.GoogleAuthProvider();
 
-  // Keep working (and queue writes) through flaky gym wifi/cell signal \u2014
-  // this is the main fix for "sometimes marking complete doesn't stick."
-  db.enablePersistence().catch(function(err){
-    console.warn('Offline persistence not enabled:', err.code);
-  });
+  if (USE_EMULATOR) {
+    auth.useEmulator('http://127.0.0.1:9099');
+    db.useEmulator('127.0.0.1', 8080);
+  } else {
+    // Keep working (and queue writes) through flaky gym wifi/cell signal \u2014
+    // this is the main fix for "sometimes marking complete doesn't stick."
+    // (Skipped for the emulator so fake data never lands in the real cache.)
+    db.enablePersistence().catch(function(err){
+      console.warn('Offline persistence not enabled:', err.code);
+    });
+  }
 
-  var state = { completions: {}, phase: "1", vj: {} };
+  var BACKDATE_MAX_DAYS = 7;
+
+  var state = { sessions: [], phase: "1", vj: {} };
   var currentUser = null;
   var unsubscribeDoc = null;
 
@@ -55,27 +66,36 @@
     var weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
     return d.getUTCFullYear() + '-W' + String(weekNo).padStart(2,'0');
   }
-  var currentWeek = isoWeekKey(new Date());
-  function completionKey(day){ return currentWeek + '-' + day; }
+  function currentWeekKey(){ return isoWeekKey(new Date()); }
   function labelFor(day){ return { day1:'Day 1', day2:'Day 2', day3:'Day 3', day4:'Day 4' }[day] || day; }
   var DAY_ICONS = { day1: '\u{1F9B5}', day2: '\u{1F4AA}', day3: '\u26A1', day4: '\u{1F504}' };
   function iconFor(day){ return DAY_ICONS[day] || ''; }
   var DAY_ORDER = ['day1','day2','day3','day4'];
 
+  // ---- Sessions: one entry per workout, stamped with when it really
+  // happened (`at`) and when it was logged (`loggedAt`). Replaces the old
+  // "<week>-<day>" completions map, which couldn't record a forgotten
+  // check-in on its real date or repeat a day within a week. ----
+  function newId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function sessionsNewestFirst(){
+    return state.sessions.slice().sort(function(a, b){ return new Date(b.at) - new Date(a.at); });
+  }
+  function sessionsThisWeek(){
+    var wk = currentWeekKey();
+    return state.sessions.filter(function(s){ return isoWeekKey(new Date(s.at)) === wk; });
+  }
+  function latestThisWeekFor(day){
+    var list = sessionsThisWeek().filter(function(s){ return s.slot === day; });
+    list.sort(function(a, b){ return new Date(b.at) - new Date(a.at); });
+    return list[0] || null;
+  }
+
   // Which workout should he do next \u2014 based on the actual last one
   // completed (by real timestamp), not the calendar week or weekday.
   function nextUpDay(){
-    var latest = null, latestAt = null;
-    Object.keys(state.completions).forEach(function(key){
-      var rec = state.completions[key];
-      var at = (rec === true) ? approxDateForKey(key) : (rec && rec.at);
-      if (isDone(rec) && at && (!latestAt || new Date(at) > new Date(latestAt))) {
-        latestAt = at;
-        latest = key.split('-').pop();
-      }
-    });
-    if (!latest) return 'day1';
-    var idx = DAY_ORDER.indexOf(latest);
+    var plan = sessionsNewestFirst().filter(function(s){ return s.kind === 'plan'; });
+    if (!plan.length) return 'day1';
+    var idx = DAY_ORDER.indexOf(plan[0].slot);
     return DAY_ORDER[(idx + 1) % DAY_ORDER.length];
   }
 
@@ -115,11 +135,30 @@
     });
     return out;
   }
+  // One-time conversion of the old completions map into sessions. The old
+  // map itself stays in the stored record untouched, as a backup.
+  function sessionsFromCompletions(raw){
+    var norm = normalizeCompletions(raw);
+    return Object.keys(norm).map(function(key){
+      var rec = norm[key];
+      var s = { id: 'legacy-' + key, kind: 'plan', slot: key.split('-').pop(), at: rec.at, loggedAt: rec.at, legacyKey: key };
+      if (rec.approx) s.approx = true;
+      return s;
+    });
+  }
+  // Entries with no real captured time keep self-healing their date on
+  // every load, exactly as the old completions did.
+  function healSessions(list){
+    return (list || []).filter(function(s){ return s && s.at; }).map(function(s){
+      return (s.approx && s.legacyKey) ? Object.assign({}, s, { at: approxDateForKey(s.legacyKey) }) : s;
+    });
+  }
 
   // ---- UI enable/disable ----
   function setInteractive(enabled){
     document.querySelectorAll('.phase-btn').forEach(function(b){ b.disabled = !enabled; });
     document.querySelectorAll('.complete-btn').forEach(function(b){ b.disabled = !enabled; });
+    document.querySelectorAll('.backdate').forEach(function(el){ el.style.display = enabled ? '' : 'none'; });
     document.querySelectorAll('.vj-cell input').forEach(function(i){ i.disabled = !enabled; });
   }
 
@@ -141,20 +180,15 @@
     document.querySelectorAll('.complete-btn').forEach(function(btn){
       if (btn.dataset.pending === 'true') return; // leave "Saving..." alone mid-flight
       var day = btn.getAttribute('data-day');
-      var done = isDone(state.completions[completionKey(day)]);
+      var done = !!latestThisWeekFor(day);
       btn.setAttribute('data-done', done ? 'true' : 'false');
       btn.innerHTML = done ? '<span class="check">✓</span>Completed — tap to undo' : '<span class="check">✓</span>Mark ' + labelFor(day) + ' complete';
     });
   }
 
   function updateStats(){
-    var days = ['day1','day2','day3','day4'];
-    var doneThisWeek = 0;
-    days.forEach(function(d){ if (isDone(state.completions[completionKey(d)])) doneThisWeek++; });
-    document.getElementById('statWeek').textContent = doneThisWeek + ' / 4';
-    var total = 0;
-    Object.keys(state.completions).forEach(function(k){ if (isDone(state.completions[k])) total++; });
-    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statWeek').textContent = sessionsThisWeek().length + ' / 4';
+    document.getElementById('statTotal').textContent = state.sessions.length;
     var nu = nextUpDay();
     document.getElementById('statNextUp').textContent = iconFor(nu) + ' ' + labelFor(nu);
   }
@@ -162,28 +196,36 @@
   function renderActivityLog(){
     var el = document.getElementById('activityLog');
     if (!el) return;
-    var entries = [];
-    Object.keys(state.completions).forEach(function(key){
-      var rec = state.completions[key];
-      var at = (rec === true) ? approxDateForKey(key) : (rec && rec.at);
-      if (isDone(rec) && at) {
-        var day = key.split('-').pop();
-        entries.push({ day: day, at: at, approx: (rec === true) || !!(rec && rec.approx) });
-      }
-    });
-    entries.sort(function(a,b){ return new Date(b.at) - new Date(a.at); });
-    entries = entries.slice(0, 12);
+    var entries = sessionsNewestFirst().slice(0, 12);
     if (!entries.length) {
       el.innerHTML = '<p style="color:var(--ink-soft);font-size:0.9rem;">No completed sessions logged yet.</p>';
       return;
     }
+    var canEdit = currentRole === 'owner';
     el.innerHTML = entries.map(function(e){
       var d = new Date(e.at);
       var dateStr = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
       var whenStr = e.approx ? dateStr + ' (exact time not recorded)' : dateStr + ' · ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-      return '<div class="log-row"><span class="log-day">' + iconFor(e.day) + ' ' + labelFor(e.day) + '</span><span class="log-when">' + whenStr + '</span></div>';
+      if (e.backdated) whenStr += ' <span class="log-tag">logged later</span>';
+      var remove = canEdit ? '<button class="log-remove" type="button" data-id="' + e.id + '" title="Remove this entry" aria-label="Remove this entry">✕</button>' : '';
+      return '<div class="log-row"><span class="log-day">' + iconFor(e.slot) + ' ' + labelFor(e.slot) + '</span><span class="log-when">' + whenStr + remove + '</span></div>';
     }).join('');
   }
+
+  // Remove a mistaken entry from the activity log (owner only, asks first).
+  document.getElementById('activityLog').addEventListener('click', function(ev){
+    var btn = ev.target.closest('.log-remove');
+    if (!btn || currentRole !== 'owner') return;
+    var s = state.sessions.filter(function(x){ return x.id === btn.getAttribute('data-id'); })[0];
+    if (!s) return;
+    var when = new Date(s.at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    if (!confirm('Remove ' + labelFor(s.slot) + ' on ' + when + ' from your log?')) return;
+    var before = state.sessions;
+    state.sessions = state.sessions.filter(function(x){ return x.id !== s.id; });
+    render();
+    saveState().then(function(){ showToast('Entry removed'); })
+      .catch(function(){ state.sessions = before; render(); showToast("Couldn't save — check your connection"); });
+  });
 
   var toastTimer = null;
   function showToast(msg){
@@ -226,10 +268,9 @@
   // went to the gym instead) shows up on the real day, not the usual one.
   function buildCompletedDateSet(){
     var set = {};
-    Object.keys(state.completions).forEach(function(key){
-      var rec = state.completions[key];
-      var at = (rec === true) ? approxDateForKey(key) : (rec && rec.at);
-      if (isDone(rec) && at) set[localDateKey(new Date(at))] = key.split('-').pop(); // store which day-type
+    // Oldest first, so if two workouts share a date the later one's icon wins.
+    sessionsNewestFirst().reverse().forEach(function(s){
+      set[localDateKey(new Date(s.at))] = s.slot; // store which day-type
     });
     return set;
   }
@@ -337,9 +378,46 @@
   // ---- Firestore save (owner only — viewers never call this because
   // their controls are disabled, but this guard is a backstop). Returns
   // a real promise so callers can show saving/saved/failed feedback. ----
+  // merge:true so fields this version doesn't manage (the old `completions`
+  // map, kept as a backup) are never wiped.
   function saveState(){
     if (!currentUser || currentRole !== 'owner') return Promise.reject(new Error('not owner'));
-    return db.collection('trackerData').doc(SHARED_DOC_ID).set(state, { merge: false });
+    return db.collection('trackerData').doc(SHARED_DOC_ID).set({
+      sessions: state.sessions,
+      phase: state.phase,
+      vj: state.vj,
+      startDate: state.startDate || null,
+      dismissedPhaseSuggestion: state.dismissedPhaseSuggestion || null
+    }, { merge: true });
+  }
+
+  // Shared by the Mark-complete buttons and the "another day" picker:
+  // applies a change, shows Saving..., then a clear Saved/Failed result
+  // (rolling back on failure) so a flaky connection is never silent.
+  function commitChange(btn, mutate, okMsg){
+    var before = state.sessions.slice();
+    mutate();
+    updateStats(); renderActivityLog(); renderCalendar();
+    btn.dataset.pending = 'true';
+    btn.disabled = true;
+    var oldHtml = btn.innerHTML;
+    btn.innerHTML = 'Saving…';
+    return saveState().then(function(){
+      btn.dataset.pending = 'false';
+      btn.disabled = (currentRole !== 'owner');
+      if (btn.classList.contains('complete-btn')) refreshButtons(); else btn.innerHTML = oldHtml;
+      showToast(okMsg);
+      return true;
+    }).catch(function(err){
+      console.error('Save failed', err);
+      state.sessions = before;
+      updateStats(); renderActivityLog(); renderCalendar();
+      btn.dataset.pending = 'false';
+      btn.disabled = (currentRole !== 'owner');
+      btn.innerHTML = '<span class="check">⚠</span>Not saved — tap to retry';
+      showToast("Couldn't save — check your connection and try again");
+      return false;
+    });
   }
 
   // ---- Day accordions (always available, even signed out) ----
@@ -375,38 +453,91 @@
   // Shows Saving... immediately, then a clear Saved/Failed result, so a
   // flaky connection is visible instead of silently not sticking.
   document.querySelectorAll('.complete-btn').forEach(function(btn){
+    var day = btn.getAttribute('data-day');
+
     btn.addEventListener('click', function(e){
       e.stopPropagation();
       if (btn.disabled || btn.dataset.pending === 'true') return;
-
-      var day = btn.getAttribute('data-day');
-      var key = completionKey(day);
-      var wasDone = isDone(state.completions[key]);
-
-      if (wasDone) {
-        delete state.completions[key];
+      var existing = latestThisWeekFor(day);
+      if (existing) {
+        commitChange(btn, function(){
+          state.sessions = state.sessions.filter(function(s){ return s.id !== existing.id; });
+        }, labelFor(day) + ' marked incomplete');
       } else {
-        state.completions[key] = { done: true, at: new Date().toISOString() };
+        var now = new Date().toISOString();
+        commitChange(btn, function(){
+          state.sessions.push({ id: newId(), kind: 'plan', slot: day, at: now, loggedAt: now });
+        }, labelFor(day) + ' saved');
       }
-      updateStats();
-      renderActivityLog();
+    });
 
-      btn.dataset.pending = 'true';
-      btn.disabled = true;
-      btn.innerHTML = 'Saving…';
+    // ---- "Did this on another day?" — log a forgotten workout on the
+    // date/time it really happened (up to BACKDATE_MAX_DAYS back, never
+    // in the future). ----
+    var wrap = document.createElement('div');
+    wrap.className = 'backdate';
+    wrap.style.display = 'none';
+    wrap.innerHTML =
+      '<button type="button" class="backdate-link">Did this on another day?</button>' +
+      '<div class="backdate-form" hidden>' +
+        '<label>When did you do ' + labelFor(day) + '?' +
+          '<input type="datetime-local" class="backdate-input"></label>' +
+        '<div class="backdate-actions">' +
+          '<button type="button" class="backdate-save auth-btn">Log it</button>' +
+          '<button type="button" class="backdate-cancel suggest-dismiss">Cancel</button>' +
+        '</div>' +
+        '<p class="backdate-msg" role="status"></p>' +
+      '</div>';
+    btn.insertAdjacentElement('afterend', wrap);
 
-      saveState().then(function(){
-        btn.dataset.pending = 'false';
-        btn.disabled = (currentRole !== 'owner');
-        refreshButtons();
-        showToast((wasDone ? labelFor(day) + ' marked incomplete' : labelFor(day) + ' saved'));
-      }).catch(function(err){
-        console.error('Save failed', err);
-        btn.dataset.pending = 'false';
-        btn.disabled = (currentRole !== 'owner');
-        btn.innerHTML = '<span class="check">⚠</span>Not saved — tap to retry';
-        showToast("Couldn't save — check your connection and try again");
-      });
+    var link = wrap.querySelector('.backdate-link');
+    var form = wrap.querySelector('.backdate-form');
+    var input = wrap.querySelector('.backdate-input');
+    var save = wrap.querySelector('.backdate-save');
+    var msg = wrap.querySelector('.backdate-msg');
+
+    function toLocalInput(d){
+      var p = function(n){ return String(n).padStart(2, '0'); };
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+    }
+    function earliestAllowed(){
+      var d = new Date(); d.setDate(d.getDate() - BACKDATE_MAX_DAYS); d.setHours(0, 0, 0, 0); return d;
+    }
+
+    link.addEventListener('click', function(e){
+      e.stopPropagation();
+      var now = new Date();
+      input.min = toLocalInput(earliestAllowed());
+      input.max = toLocalInput(now);
+      input.value = toLocalInput(now);
+      msg.textContent = '';
+      form.hidden = false;
+      link.hidden = true;
+    });
+    wrap.querySelector('.backdate-cancel').addEventListener('click', function(e){
+      e.stopPropagation();
+      form.hidden = true;
+      link.hidden = false;
+    });
+    save.addEventListener('click', function(e){
+      e.stopPropagation();
+      if (save.dataset.pending === 'true' || currentRole !== 'owner') return;
+      // datetime-local values parse as local time, which is what we want.
+      var when = input.value ? new Date(input.value) : null;
+      if (!when || isNaN(when.getTime())) { msg.textContent = 'Pick a date and time first.'; return; }
+      if (when.getTime() > Date.now() + 60000) { msg.textContent = "That's in the future — pick when you actually did it."; return; }
+      if (when < earliestAllowed()) { msg.textContent = 'You can log up to ' + BACKDATE_MAX_DAYS + ' days back.'; return; }
+      msg.textContent = '';
+      var at = when.toISOString();
+      commitChange(save, function(){
+        state.sessions.push({ id: newId(), kind: 'plan', slot: day, at: at, loggedAt: new Date().toISOString(), backdated: true });
+      }, labelFor(day) + ' logged for ' + when.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))
+        .then(function(ok){
+          if (!ok) { save.innerHTML = 'Log it'; return; }
+          form.hidden = true;
+          link.hidden = false;
+          refreshButtons();
+        });
     });
   });
 
@@ -475,54 +606,94 @@
     }
   }
 
+  function showComingSoon(user){
+    setInteractive(false);
+    authRow.innerHTML = '<span>Signed in as ' + user.email + '</span><button class="auth-btn" id="signOutBtn">Sign out</button>';
+    document.getElementById('signOutBtn').addEventListener('click', function(){ auth.signOut(); });
+    gateCard.style.display = 'block';
+    gateCard.innerHTML = '<b>Your own plan is coming soon.</b> This page is Sean\'s program \u2014 your section will appear here once it\'s ready.';
+  }
+
+  // Look up who this is in allowedUsers/{email}. Missing record (or a
+  // permission error) means "not part of the family list".
+  function lookupMember(user){
+    return db.collection('allowedUsers').doc(user.email).get()
+      .then(function(snap){ return snap.exists ? snap.data() : null; })
+      .catch(function(err){ console.warn('allowedUsers lookup failed', err.code); return null; });
+  }
+
+  var authGeneration = 0;
   auth.onAuthStateChanged(function(user){
     if (unsubscribeDoc) { unsubscribeDoc(); unsubscribeDoc = null; }
+    var gen = ++authGeneration;
 
     if (!user) {
       currentUser = null;
       currentRole = null;
-      state = { completions: {}, phase: "1", vj: {} };
+      state = { sessions: [], phase: "1", vj: {} };
       render();
       showSignedOut();
       return;
     }
 
-    var role = null;
-    if (user.email === OWNER_EMAIL) role = 'owner';
-    else if (VIEWER_EMAILS.indexOf(user.email) !== -1) role = 'viewer';
+    lookupMember(user).then(function(member){
+      if (gen !== authGeneration) return; // signed out/in again meanwhile
+      // Never show a previous account's data while deciding what this one sees.
+      state = { sessions: [], phase: "1", vj: {} };
+      render();
 
-    if (!role) {
-      currentUser = null;
-      currentRole = null;
-      showWrongAccount(user.email);
-      return;
-    }
+      var role = null;
+      if (member && member.memberId === PAGE_MEMBER) role = 'owner';
+      else if (member && member.role === 'admin') role = 'viewer';
 
-    currentUser = user;
-    showSignedIn(user, role);
+      if (!member) {
+        currentUser = null; currentRole = null;
+        showWrongAccount(user.email);
+        return;
+      }
+      if (!role) {
+        currentUser = null; currentRole = null;
+        showComingSoon(user);
+        return;
+      }
 
+      currentUser = user;
+      showSignedIn(user, role);
+      listenToDoc(role);
+    });
+  });
+
+  function listenToDoc(role){
     var docRef = db.collection('trackerData').doc(SHARED_DOC_ID);
     unsubscribeDoc = docRef.onSnapshot(function(snap){
+      var today = new Date().toISOString().slice(0, 10);
       if (snap.exists) {
         var data = snap.data();
-        var normalized = normalizeCompletions(data.completions);
+        var needsMigration = !Array.isArray(data.sessions);
+        var sessions = needsMigration ? sessionsFromCompletions(data.completions) : healSessions(data.sessions);
         var startDate = data.startDate;
         if (!startDate) {
-          var dates = Object.keys(normalized).map(function(k){ return normalized[k].at; }).filter(Boolean).sort();
-          startDate = dates.length ? dates[0].slice(0, 10) : new Date().toISOString().slice(0, 10);
+          var dates = sessions.map(function(s){ return s.at; }).filter(Boolean).sort();
+          startDate = dates.length ? dates[0].slice(0, 10) : today;
         }
         state = {
-          completions: normalized,
+          sessions: sessions,
           phase: data.phase || "1",
           vj: data.vj || {},
           startDate: startDate,
           dismissedPhaseSuggestion: data.dismissedPhaseSuggestion || null
         };
+        // Save the converted history once (owner only). The old
+        // `completions` field is left in place untouched as a backup.
+        if (needsMigration && role === 'owner') {
+          saveState().then(function(){ console.info('Converted', sessions.length, 'old check-ins to the new history format'); })
+            .catch(function(err){ console.error('History conversion not saved yet', err); });
+        }
       } else if (role === 'owner') {
-        state = { completions: {}, phase: "1", vj: {}, startDate: new Date().toISOString().slice(0, 10), dismissedPhaseSuggestion: null };
-        docRef.set(state);
+        state = { sessions: [], phase: "1", vj: {}, startDate: today, dismissedPhaseSuggestion: null };
+        saveState().catch(function(err){ console.error('Could not create record', err); });
       } else {
-        state = { completions: {}, phase: "1", vj: {}, startDate: null, dismissedPhaseSuggestion: null };
+        state = { sessions: [], phase: "1", vj: {}, startDate: null, dismissedPhaseSuggestion: null };
       }
       render();
     }, function(err){
@@ -530,7 +701,7 @@
       gateCard.style.display = 'block';
       gateCard.innerHTML = '<b>Could not load the saved data.</b> Check your Firestore security rules and config values.';
     });
-  });
+  }
 
   render();
 })();

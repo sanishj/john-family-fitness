@@ -4,6 +4,8 @@
   "description": "John family training tracker (GitHub Pages + Firebase)",
   "scripts": {
     "serve": "npx --yes http-server@14.1.1 . -p 5500 -c-1",
+    "emulators": "firebase emulators:start --only firestore,auth --project sean-mb-dev-program",
+    "seed": "node tests/seed-emulator.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-family-rules \"node --test tests/\"",
     "deploy:rules": "firebase deploy --only firestore:rules"
   },

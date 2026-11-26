@@ -15,30 +15,36 @@ Sanish is not a developer. Spell out steps, explain what a command does before r
 - The Firebase `apiKey` is a public project identifier, not a secret. GitHub secret scanning flagged it once; that was a false positive. Access control lives in `firestore.rules`.
 - Design: CSS custom properties for light/dark (`prefers-color-scheme` + `data-theme` override), Oswald + Work Sans, mobile-first with iOS safe-area insets.
 
-## Access model (change client and rule together)
-- `OWNER_EMAIL = "onlyseanjohn@gmail.com"`: read/write. `VIEWER_EMAILS = ["sanishj@gmail.com"]`: read-only.
-- Enforced in `index.html` **and** `firestore.rules`. If an email changes, update both, then `npm run deploy:rules`.
+## Access model
+- Family list lives **only in Firestore**: `allowedUsers/{email}` = `{ memberId, role: "member" | "admin" }`, edited in the Firebase console (no emails in this public code). Members: sanish (admin), sean, anitta, shane, sam; Annie later.
+- `firestore.rules`: each member reads/writes their own `trackerData/{memberId}` (and `{memberId}-dev`); admin reads all trackerData; whole family reads `leaderboard/*`, each writes only their own; nobody writes `allowedUsers` from the app. Verified Google emails only.
+- Rule tests: `npm run test:rules` (Firestore emulator, needs Java). Run them before every `npm run deploy:rules`.
+- `js/app.js` currently renders Sean's page (`PAGE_MEMBER = "sean"`): Sean edits, admin views read-only, other members see "your plan is coming soon".
 
 ## Data: `trackerData/sean`
 ```js
 {
-  completions: { "<isoWeekKey>-day<N>": { done: true, at: "<ISO timestamp>", approx?: true } },
+  sessions: [{ id, kind: "plan", slot: "day1".."day4", at: "<when done, ISO>", loggedAt: "<ISO>",
+               backdated?: true, approx?: true, legacyKey?: "<isoWeekKey>-day<N>" }],
+  completions: { ... },                 // OLD format, kept untouched as a backup; never written anymore
   phase: "1" | "2" | "3",
   vj: { vj1, vj4, vj8, vj12 },          // inches, as strings
-  startDate: "YYYY-MM-DD",             // backfilled from earliest completion if missing
+  startDate: "YYYY-MM-DD",             // backfilled from earliest session if missing
   dismissedPhaseSuggestion: "2" | "3" | null
 }
 ```
-- Legacy entries may be a bare `true`. `isDone()` and `normalizeCompletions()` handle both forms; don't break that.
-- Entries with `approx: true` get their date recomputed on every load (`approxDateForKey` / `mondayOfIsoWeek`). Build dates in **local time anchored at local noon**, never `Date.UTC`-then-display; an earlier UTC version showed dates one day early in US timezones.
+- If `sessions` is missing, the app converts `completions` once (`sessionsFromCompletions`, via `normalizeCompletions`, which handles legacy bare `true`) and saves with `merge: true` so `completions` survives. `saveState()` must stay `merge: true`.
+- Sessions with `approx: true` + `legacyKey` get their date recomputed on every load (`healSessions` → `approxDateForKey` / `mondayOfIsoWeek`). Build dates in **local time anchored at local noon**, never `Date.UTC`-then-display; an earlier UTC version showed dates one day early in US timezones.
+- "Did this on another day?" backdating: up to `BACKDATE_MAX_DAYS` (7) back, never future; stored with `backdated: true`. Activity log rows have a remove (✕) for the owner.
 - Local dev (localhost / 127.0.0.1) reads and writes `trackerData/sean-dev` instead, and shows a red TEST DATA badge. Never point local testing at `sean`.
+- Full offline testing: `npm run emulators`, `npm run seed`, then open `http://localhost:5500/?emulator=1` and sign in with a fake account from the browser console: `firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({sub:'x', email:'onlyseanjohn@gmail.com', email_verified:true})))`.
 
 ## Product rules (deliberate, don't "fix")
 - **Phase advance is only a suggestion.** `checkPhaseSuggestion()` shows a banner based on weeks since start. Only the owner can switch phases, so a kid who missed sessions isn't pushed into harder plyometrics.
 - **Rotation, not weekdays.** Workouts go Day1→2→3→4→1 (`nextUpDay()`); club practice moves around, so nothing is tied to Tue/Thu/Fri/Sat.
 - **Calendar shows the real date** from completion timestamps (`buildCompletedDateSet()`), not a nominal weekday.
 - Day icons are the same everywhere: day1 🦵 lower, day2 💪 upper, day3 ⚡ power/conditioning, day4 🔄 full body/mobility.
-- Exercise demos link to YouTube **search results**, not embedded videos or GIFs.
+- Exercise demos: Sean's plan links to YouTube **search results**. The family plans (agreed Nov 2026) use one embedded, Sanish-reviewed video per exercise (click-to-load, youtube-nocookie) plus a search link as backup.
 - Offline: `db.enablePersistence()` is required. Every write shows Saving/Saved/Failed. Missing persistence once made "Mark complete" fail silently on gym wifi.
 - Vertical jump: Planet Fitness has no wall to mark, so it's measured with phone flight-time apps.
 

@@ -192,6 +192,19 @@
   .complete-btn[data-done="true"] { background: var(--ok-soft); }
   .complete-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
+  /* "Did this on another day?" — log a forgotten workout on its real date */
+  .backdate { margin-top: 8px; font-size: 0.88rem; }
+  .backdate-link { background: none; border: 0; padding: 6px 0; color: var(--cobalt); font: inherit; text-decoration: underline; cursor: pointer; }
+  .backdate-form { margin-top: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); }
+  .backdate-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; color: var(--ink); }
+  .backdate-input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); max-width: 100%; }
+  .backdate-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .backdate-msg { margin: 8px 0 0; color: var(--flame); min-height: 0; }
+  .backdate-msg:empty { display: none; }
+  .log-tag { font-size: 0.72rem; padding: 1px 6px; border-radius: 100px; background: var(--surface-2); color: var(--ink-soft); margin-left: 6px; white-space: nowrap; }
+  .log-remove { background: none; border: 0; color: var(--ink-soft); cursor: pointer; padding: 0 0 0 10px; font-size: 0.85rem; }
+  .log-remove:hover { color: var(--flame); }
+
   .callout { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 6px; padding: 16px 18px; margin: 10px 0; }
   .callout h3 { margin-top: 0; color: var(--ink); }
   .callout ul.plain { margin-bottom: 0; }
