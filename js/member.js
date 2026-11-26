@@ -20,6 +20,9 @@
   var authGen = 0;
   var saving = false;
 
+  var NUMBER_WORDS = { 2: 'two', 3: 'three', 4: 'four', 5: 'five' };
+  function planLocations(){ return plan.activities.filter(function(a){ return a.kind === 'plan'; }); }
+
   var MEMBER_LABELS = { sanish: 'Sanish', sean: 'Sean', anitta: 'Anitta', shane: 'Shane', sam: 'Sam', annie: 'Annie' };
 
   C.auth.onAuthStateChanged(function(user){
@@ -174,7 +177,7 @@
         '<div class="tracker-stats">' +
           '<div class="stat"><b data-stat="week">–</b>this week</div>' +
           '<div class="stat"><b data-stat="next">–</b>next up</div>' +
-          '<div class="stat"><b data-stat="free">–</b>freestyle this wk</div>' +
+          '<div class="stat"><b data-stat="free">–</b>' + esc(p.otherStatLabel || 'freestyle this wk') + '</div>' +
           '<div class="stat"><b data-stat="total">–</b>total</div>' +
         '</div>' +
         '<div class="phase-picker">' + phaseBtns + '</div>' +
@@ -184,8 +187,8 @@
       '<div class="wrap">' + whoTitle +
       '<section>' +
         '<div class="section-head"><span class="section-num">01</span><h2>Log a workout</h2></div>' +
-        '<p class="log-q">Where are you working out?</p>' +
-        '<div class="act-picker" role="group" aria-label="Where are you working out">' + actBtns + '</div>' +
+        '<p class="log-q">' + esc(p.activityQuestion || 'Where are you working out?') + '</p>' +
+        '<div class="act-picker" role="group" aria-label="' + esc(p.activityQuestion || 'Where are you working out?') + '">' + actBtns + '</div>' +
         '<div class="log-panel" data-role="logPanel"></div>' +
       '</section>' +
 
@@ -204,8 +207,8 @@
       '</section>' +
 
       '<section>' +
-        '<div class="section-head"><span class="section-num">04</span><h2>The four workouts</h2></div>' +
-        '<p>Showing the <b data-role="locName"></b> version. Switch Home / Gym in section 01 to see the other.</p>' +
+        '<div class="section-head"><span class="section-num">04</span><h2>The ' + (NUMBER_WORDS[p.rotation.length] || p.rotation.length) + ' workouts</h2></div>' +
+        (planLocations().length > 1 ? '<p>Showing the <b data-role="locName"></b> version. Switch ' + planLocations().map(function(a){ return esc(a.label); }).join(' / ') + ' in section 01 to see the other.</p>' : '<span data-role="locName" hidden></span>') +
         '<div class="legend"><span><span class="dot p1"></span>Phase 1 (wk 1–4)</span><span><span class="dot p2"></span>Phase 2 (wk 5–8)</span><span><span class="dot p3"></span>Phase 3 (wk 9–12)</span></div>' +
         '<div data-role="allWorkouts"></div>' +
       '</section>' +
@@ -218,7 +221,7 @@
 
       '<section>' +
         '<div class="section-head"><span class="section-num">06</span><h2>Equipment</h2></div>' +
-        '<p><b>Home:</b> ' + esc(p.equipment.home) + '</p><p><b>Gym:</b> ' + esc(p.equipment.gym) + '</p>' +
+        p.equipment.map(function(e){ return '<p><b>' + esc(e.label) + ':</b> ' + esc(e.text) + '</p>'; }).join('') +
       '</section>' +
 
       '<section>' +
@@ -291,7 +294,7 @@
       }).join('');
       html =
         '<div class="next-card">' +
-          '<div class="next-head"><span class="day-tag">' + w.icon + ' ' + slot + '</span><div><h3>' + esc(w.name) + ' — ' + esc(act.label) + ' version</h3><p class="next-focus">' + esc(w.focus) + '</p></div></div>' +
+          '<div class="next-head"><span class="day-tag">' + w.icon + ' ' + slot + '</span><div><h3>' + esc(w.name) + (planLocations().length > 1 ? ' — ' + esc(act.label) + ' version' : '') + '</h3><p class="next-focus">' + esc(w.focus) + '</p></div></div>' +
           (slot === next ? '<p class="next-note">This is your <b>next workout</b> in the rotation.</p>' : '<p class="next-note">You picked a different workout than the next one up (' + next + '). That’s fine — the rotation continues from whatever you log.</p>') +
           '<label class="slot-pick">Doing a different one? <select data-role="slotSelect"' + dis + '>' + opts + '</select></label>' +
           workoutHtml(slot, act.location) +
@@ -301,7 +304,7 @@
     } else {
       html =
         '<div class="next-card">' +
-          '<p class="next-note">Walks, bike rides, a hike — anything active. It counts toward your week, and it <b>never changes</b> your Home/Gym rotation.</p>' +
+          '<p class="next-note">' + esc(act.blurb || 'Walks, bike rides, a hike — anything active.') + ' It counts toward your week, and it <b>never changes</b> your workout rotation.</p>' +
           '<div class="free-grid">' +
             '<label>What did you do? <select data-role="freeType"' + dis + '>' + plan.freestyleTypes.map(function(t){ return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
             '<label>Minutes <input type="number" inputmode="numeric" min="1" max="600" placeholder="30" data-role="freeMin"' + dis + '></label>' +

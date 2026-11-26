@@ -34,10 +34,10 @@ window.PLANS.sanish = {
     { id: '3', weeks: 'Weeks 9–12', name: 'Strength', text: 'Heavier work on the main lifts, plus a short conditioning finisher. Form still comes first, every rep.' }
   ],
 
-  equipment: {
-    home: 'Kettlebells: one moderate bell for presses and rows (most men start around 12 kg / 26 lb) and one heavier bell for swings, squats and deadlifts (around 16 kg / 35 lb). A mat. Move up a size when the top of the rep range feels easy for every set.',
-    gym: 'Machines and dumbbells that both Crunch and Planet Fitness have: leg press, leg curl, chest press, lat pulldown, cable row, cable stack, dumbbells, assisted pull-up, back extension bench, rower or bike.'
-  },
+  equipment: [
+    { label: 'Home', text: 'Kettlebells: one moderate bell for presses and rows (most men start around 12 kg / 26 lb) and one heavier bell for swings, squats and deadlifts (around 16 kg / 35 lb). A mat. Move up a size when the top of the rep range feels easy for every set.' },
+    { label: 'Gym', text: 'Machines and dumbbells that both Crunch and Planet Fitness have: leg press, leg curl, chest press, lat pulldown, cable row, cable stack, dumbbells, assisted pull-up, back extension bench, rower or bike.' }
+  ],
 
   warmup: [
     '3 min easy marching, bike or brisk walk',
