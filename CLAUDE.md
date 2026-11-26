@@ -10,7 +10,7 @@ A 12-week gym program tracker for Sean John (Middle Blocker, USA Volleyball U17)
 Sanish is not a developer. Spell out steps, explain what a command does before running it, and keep changes small and easy to verify.
 
 ## How it's built
-- One file, `index.html`: vanilla HTML/CSS/JS, inline CSS and JS. No framework, no build step, no bundler. Keep it that way unless Sanish asks.
+- Vanilla HTML/CSS/JS: `index.html` (markup), `css/app.css`, `js/app.js`, loaded with plain `<link>`/`<script>` tags. No framework, no build step, no bundler. The app is being expanded to the whole family; the agreed plan (multi-member, `allowedUsers` in Firestore, `sessions` data model, leaderboard) splits code further into `js/*.js` and `plans/<member>.js`.
 - Firebase **compat** SDK v10.12.2 via `<script>` tags from gstatic (namespaced `firebase.*` API, not ES modules).
 - The Firebase `apiKey` is a public project identifier, not a secret. GitHub secret scanning flagged it once; that was a false positive. Access control lives in `firestore.rules`.
 - Design: CSS custom properties for light/dark (`prefers-color-scheme` + `data-theme` override), Oswald + Work Sans, mobile-first with iOS safe-area insets.
