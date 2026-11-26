@@ -100,7 +100,93 @@
     toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2400);
   }
 
+  // ---- Leaderboard summary ----------------------------------------------
+  // Score for one week = credit / sum of targets, capped at 120%.
+  // Credit = each goal's count up to its target, plus half a session for
+  // every extra (sessions beyond a target, and anything outside the goals
+  // like freestyle or fun). So hitting your own goal = 100%, and extra
+  // effort can add up to 20% more but can't run away with it.
+  var PCT_CAP = 120;
+  function weekPct(weekSessions, goals){
+    var targetSum = 0, credit = 0, used = 0;
+    goals.forEach(function(g){
+      var n = weekSessions.filter(function(s){ return s.kind === g.kind; }).length;
+      targetSum += g.target;
+      credit += Math.min(n, g.target);
+      used += Math.min(n, g.target);
+    });
+    credit += 0.5 * (weekSessions.length - used);
+    if (!targetSum) return 0;
+    return Math.min(PCT_CAP, Math.round(100 * credit / targetSum));
+  }
+  function addWeeks(d, n){ var x = new Date(d); x.setDate(x.getDate() + 7 * n); return x; }
+  // Month a week belongs to = the month of its Thursday (ISO convention).
+  function weekMonthKey(d){
+    var x = new Date(d); var dow = x.getDay() || 7; x.setDate(x.getDate() + 4 - dow);
+    return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0');
+  }
+  var SESSION_BADGES = [[100, '\u{1F4AF}', '100 sessions'], [50, '\u{1F947}', '50 sessions'], [25, '\u{1F948}', '25 sessions'], [10, '\u{1F949}', '10 sessions'], [1, '\u{1F389}', 'First workout']];
+
+  function computeSummary(sessions, goals, extra){
+    var now = new Date();
+    var byWeek = {};
+    sessions.forEach(function(s){ var k = isoWeekKey(new Date(s.at)); (byWeek[k] = byWeek[k] || []).push(s); });
+    var pctFor = function(d){ return weekPct(byWeek[isoWeekKey(d)] || [], goals); };
+
+    // Consecutive weeks at 100%+ ending with last week, and the best run ever.
+    var streak = 0;
+    for (var i = 1; i < 260 && pctFor(addWeeks(now, -i)) >= 100; i++) streak++;
+    var earliest = sessions.reduce(function(m, s){ return (!m || s.at < m) ? s.at : m; }, null);
+    var best = 0, run = 0;
+    if (earliest) {
+      var nowKey = isoWeekKey(now);
+      for (var d = new Date(earliest); isoWeekKey(d) <= nowKey; d = addWeeks(d, 1)) {
+        run = pctFor(d) >= 100 ? run + 1 : 0;
+        best = Math.max(best, run);
+      }
+    }
+
+    // Average weekly % per month, completed weeks only (this month and last).
+    var months = {};
+    for (var w = 1; w <= 10; w++) {
+      var wd = addWeeks(now, -w), mk = weekMonthKey(wd);
+      if (earliest && isoWeekKey(wd) < isoWeekKey(new Date(earliest))) break;
+      (months[mk] = months[mk] || []).push(pctFor(wd));
+    }
+    var thisMonth = weekMonthKey(now), lastMonth = weekMonthKey(addWeeks(now, -5));
+    var monthAvg = {};
+    [thisMonth, lastMonth].forEach(function(k){
+      var arr = months[k];
+      if (arr && arr.length) monthAvg[k] = Math.round(arr.reduce(function(a, b){ return a + b; }, 0) / arr.length);
+    });
+
+    var badges = [];
+    var sb = SESSION_BADGES.filter(function(b){ return sessions.length >= b[0]; })[0];
+    if (sb) badges.push({ icon: sb[1], label: sb[2] });
+    if (best >= 8) badges.push({ icon: '⚡', label: '8-week streak' });
+    else if (best >= 4) badges.push({ icon: '\u{1F525}', label: '4-week streak' });
+    (extra && extra.badges || []).forEach(function(b){ badges.push(b); });
+
+    return {
+      weekKey: isoWeekKey(now),
+      weekPct: pctFor(now),
+      streakThroughLastWeek: streak,
+      bestStreak: best,
+      total: sessions.length,
+      monthAvg: monthAvg,
+      badges: badges,
+      updatedAt: now.toISOString()
+    };
+  }
+
+  // Each person writes only their own summary (enforced by firestore.rules).
+  function publishSummary(memberId, summary){
+    return db.collection('leaderboard').doc(docIdFor(memberId)).set(summary)
+      .catch(function(err){ console.warn('Leaderboard update failed', err.code || err); });
+  }
+
   window.Core = {
+    weekPct: weekPct, computeSummary: computeSummary, publishSummary: publishSummary, weekMonthKey: weekMonthKey, addWeeks: addWeeks,
     auth: auth, db: db, provider: provider,
     IS_LOCAL: IS_LOCAL, USE_EMULATOR: USE_EMULATOR,
     docIdFor: docIdFor, lookupMember: lookupMember,

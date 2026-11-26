@@ -313,6 +313,17 @@
   // a real promise so callers can show saving/saved/failed feedback. ----
   // merge:true so fields this version doesn't manage (the old `completions`
   // map, kept as a backup) are never wiped.
+  // Sean's leaderboard line: weekly goal is 4 gym days; a vertical-jump
+  // improvement over his Week 1 number earns a badge.
+  function publishMine(){
+    if (currentRole !== 'owner') return;
+    var base = parseFloat(state.vj.vj1);
+    var latest = ['vj12', 'vj8', 'vj4'].map(function(k){ return parseFloat(state.vj[k]); }).filter(function(n){ return !isNaN(n); })[0];
+    var extra = { badges: [] };
+    if (!isNaN(base) && latest > base) extra.badges.push({ icon: '🚀', label: 'Vertical jump +' + (latest - base).toFixed(1) + '"' });
+    Core.publishSummary(PAGE_MEMBER, Core.computeSummary(state.sessions, [{ kind: 'plan', target: 4 }], extra));
+  }
+
   function saveState(){
     if (!currentUser || currentRole !== 'owner') return Promise.reject(new Error('not owner'));
     return db.collection('trackerData').doc(SHARED_DOC_ID).set({
@@ -321,7 +332,7 @@
       vj: state.vj,
       startDate: state.startDate || null,
       dismissedPhaseSuggestion: state.dismissedPhaseSuggestion || null
-    }, { merge: true });
+    }, { merge: true }).then(function(r){ publishMine(); return r; });
   }
 
   // Shared by the Mark-complete buttons and the "another day" picker:
@@ -590,6 +601,7 @@
 
   function listenToDoc(role){
     var docRef = db.collection('trackerData').doc(SHARED_DOC_ID);
+    var published = false;
     unsubscribeDoc = docRef.onSnapshot(function(snap){
       var today = new Date().toISOString().slice(0, 10);
       if (snap.exists) {
@@ -621,6 +633,7 @@
         state = { sessions: [], phase: "1", vj: {}, startDate: null, dismissedPhaseSuggestion: null };
       }
       render();
+      if (!published && snap.exists && role === 'owner') { published = true; publishMine(); }
     }, function(err){
       console.error('Listen failed', err);
       gateCard.style.display = 'block';

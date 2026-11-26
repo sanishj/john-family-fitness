@@ -96,6 +96,7 @@
 
   function listen(){
     var forId = viewing;
+    var published = false;
     unsub = docRef().onSnapshot(function(snap){
       if (forId !== viewing) return;
       var today = new Date().toISOString().slice(0, 10);
@@ -113,10 +114,16 @@
         save().catch(function(err){ console.error('Could not create record', err); });
       }
       refresh();
+      if (!published && snap.exists) { published = true; publishMine(); }
     }, function(err){
       console.error('Listen failed', err);
       setGate('<b>Could not load the saved data.</b> Check your connection and try again.');
     });
+  }
+
+  // Your own leaderboard line: recomputed whenever you open your page or save.
+  function publishMine(){
+    if (canEdit && state) C.publishSummary(viewing, C.computeSummary(state.sessions, weeklyGoals()));
   }
 
   function save(){
@@ -126,7 +133,7 @@
       phase: state.phase,
       startDate: state.startDate || null,
       dismissedPhaseSuggestion: state.dismissedPhaseSuggestion || null
-    }, { merge: true });
+    }, { merge: true }).then(function(r){ publishMine(); return r; });
   }
 
   // ---- session math ----
