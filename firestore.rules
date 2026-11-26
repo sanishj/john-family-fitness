@@ -1,13 +1,38 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Keep these emails in sync with OWNER_EMAIL / VIEWER_EMAILS in index.html.
-    match /trackerData/{docId} {
-      allow read:  if request.auth != null
-                   && (request.auth.token.email == "onlyseanjohn@gmail.com"
-                       || request.auth.token.email in ["sanishj@gmail.com"]);
-      allow write: if request.auth != null
-                   && request.auth.token.email == "onlyseanjohn@gmail.com";
+
+    // Who's who lives in allowedUsers/{email} = { memberId, role }, edited only
+    // in the Firebase console. That keeps family emails out of the public code.
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function myRecordPath() {
+      return /databases/$(database)/documents/allowedUsers/$(request.auth.token.email);
+    }
+    function isFamily() { return signedIn() && exists(myRecordPath()); }
+    function me() { return get(myRecordPath()).data; }
+    function isAdmin() { return isFamily() && me().role == "admin"; }
+    // Each person owns their own record plus a "-dev" copy used for local testing.
+    function owns(id) {
+      return isFamily() && (id == me().memberId || id == me().memberId + "-dev");
+    }
+
+    match /allowedUsers/{email} {
+      allow read: if signedIn() && email == request.auth.token.email;
+      allow write: if false;
+    }
+
+    // Private per-person data: owner reads/writes, admin can read everyone's.
+    match /trackerData/{id} {
+      allow read: if owns(id) || isAdmin();
+      allow write: if owns(id);
+    }
+
+    // Leaderboard summaries: whole family reads, each person writes only their own.
+    match /leaderboard/{id} {
+      allow read: if isFamily();
+      allow write: if owns(id);
     }
   }
 }
