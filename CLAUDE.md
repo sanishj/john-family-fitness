@@ -19,7 +19,10 @@ Sanish is not a developer. Spell out steps, explain what a command does before r
 - Family list lives **only in Firestore**: `allowedUsers/{email}` = `{ memberId, role: "member" | "admin" }`, edited in the Firebase console (no emails in this public code). Members: sanish (admin), sean, anitta, shane, sam; Annie later.
 - `firestore.rules`: each member reads/writes their own `trackerData/{memberId}` (and `{memberId}-dev`); admin reads all trackerData; whole family reads `leaderboard/*`, each writes only their own; nobody writes `allowedUsers` from the app. Verified Google emails only.
 - Rule tests: `npm run test:rules` (Firestore emulator, needs Java). Run them before every `npm run deploy:rules`.
-- `js/app.js` currently renders Sean's page (`PAGE_MEMBER = "sean"`): Sean edits, admin views read-only, other members see "your plan is coming soon".
+- Page structure: `js/core.js` (Firebase init, emulator switch, `-dev` doc ids, allowedUsers lookup, shared helpers) → `plans/<member>.js` (plan data in `window.PLANS`) → `js/app.js` (Sean's static page in `#seanPage`) → `js/member.js` (every other member's page in `#memberPage`, drawn from their plan; admin gets the `#familyBar` switcher and sees others read-only). A member with no plan file yet sees "your plan is coming soon" on Sean's page.
+- Adding a member = write `plans/<id>.js` (same shape as `plans/sanish.js`) and add its `<script>` tag in `index.html` before `js/app.js`.
+- Plan sessions: `{ kind: "plan", slot: "A".., location: "home"|"gym" }` or `{ kind: "freestyle", type, minutes?, note? }`. Next-up = slot after the newest plan session by `at`, any location; freestyle never moves it.
+- Videos: candidates found via YouTube search, picked by hand from reputable channels (no profanity titles), checked embeddable via YouTube oEmbed. Sanish reviews picks before a plan goes live.
 
 ## Data: `trackerData/sean`
 ```js

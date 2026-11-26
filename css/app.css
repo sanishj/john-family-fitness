@@ -232,3 +232,50 @@
 
   footer { padding: 28px 0 10px; color: var(--ink-soft); font-size: 0.85rem; }
   .test-badge { position: fixed; top: calc(8px + env(safe-area-inset-top)); right: 8px; z-index: 9999; background: #c62828; color: #fff; font: 600 0.75rem/1 "Oswald", sans-serif; letter-spacing: 0.05em; padding: 6px 10px; border-radius: 4px; pointer-events: none; }
+
+  /* ---- Family pages (member.js) ---- */
+  .family-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px; background: var(--surface-2); border-bottom: 1px solid var(--line); font-size: 0.8rem; }
+  .family-bar[hidden] { display: none; }
+  .family-bar-label { color: var(--ink-soft); margin-right: 4px; }
+  .family-tab { font-family: "Oswald", sans-serif; font-weight: 600; font-size: 0.8rem; padding: 5px 12px; border-radius: 100px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+  .family-tab[aria-pressed="true"] { background: var(--cobalt); border-color: transparent; color: #fff; }
+  .viewing-note { margin: 18px 0 0; padding: 10px 14px; border-radius: 6px; background: var(--surface-2); color: var(--ink-soft); font-size: 0.9rem; }
+  .log-q { margin: 0 0 8px; font-weight: 600; }
+  .act-picker { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .act-btn { flex: 1 1 0; min-width: 90px; font-family: "Oswald", sans-serif; font-weight: 600; font-size: 0.95rem; padding: 10px 12px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+  .act-btn[aria-pressed="true"] { border-color: var(--cobalt); background: var(--cobalt); color: #fff; }
+  .next-card { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 16px; }
+  .next-head { display: flex; gap: 12px; align-items: flex-start; }
+  .next-head h3 { margin: 0; font-size: 1.05rem; }
+  .next-focus { margin: 2px 0 0; color: var(--ink-soft); font-size: 0.88rem; }
+  .next-note { font-size: 0.88rem; color: var(--ink-soft); margin: 12px 0; }
+  .next-pill { font-family: "Work Sans", sans-serif; font-size: 0.68rem; font-weight: 600; padding: 2px 8px; border-radius: 100px; background: var(--flame-soft); color: var(--flame); vertical-align: middle; margin-left: 6px; }
+  .slot-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.85rem; color: var(--ink-soft); margin-bottom: 6px; }
+  .slot-pick select, .free-grid select, .free-grid input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); max-width: 100%; }
+  .free-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .free-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 600; }
+  .free-grid .free-note { grid-column: 1 / -1; }
+  .backdate-hint { margin: 6px 0 0; font-size: 0.82rem; color: var(--ink-soft); }
+  .video-btn { font: inherit; font-size: 0.78rem; font-weight: 600; color: #fff; background: var(--cobalt); border: 0; border-radius: 4px; padding: 4px 10px; margin-top: 6px; cursor: pointer; }
+  table.ex td.exname .watch-link.more { margin-left: 8px; }
+  .video-credit { display: block; font-size: 0.72rem; color: var(--ink-soft); margin-top: 2px; }
+  .video-box { margin-top: 8px; width: min(480px, 70vw); aspect-ratio: 16 / 9; }
+  .video-box iframe { width: 100%; height: 100%; border: 0; border-radius: 6px; }
+  .log-note { display: block; font-weight: 400; font-size: 0.8rem; color: var(--ink-soft); }
+  @media (max-width: 520px) { .free-grid { grid-template-columns: 1fr; } .video-box { width: 100%; } }
+  /* Exercise cards (family pages) — stack cleanly on a phone */
+  .ex-list { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 16px; }
+  .ex-card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--surface); }
+  .ex-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .ex-name { font-weight: 600; }
+  .ex-dose { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 0.88rem; }
+  .ex-dose .reps { color: var(--ink-soft); opacity: 0.45; }
+  .ex-dose .reps.active { opacity: 1; font-weight: 700; }
+  .ex-dose .reps.active.p1 { color: var(--phase1); } .ex-dose .reps.active.p2 { color: var(--phase2); } .ex-dose .reps.active.p3 { color: var(--phase3); }
+  .ex-rest { font-size: 0.78rem; color: var(--ink-soft); }
+  .ex-card .cue { font-size: 0.85rem; color: var(--ink-soft); margin-top: 4px; }
+  .ex-media { margin-top: 6px; display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }
+  .ex-media .watch-link { font-size: 0.78rem; font-weight: 500; color: var(--cobalt-ink); text-decoration: none; }
+  .ex-media .video-btn { margin-top: 0; }
+  .ex-media .video-credit { display: inline; margin: 0; }
+  .ex-media .video-box { flex-basis: 100%; width: 100%; max-width: 520px; }

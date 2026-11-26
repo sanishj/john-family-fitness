@@ -25,6 +25,15 @@
 </head>
 <body>
 
+<!-- Admin-only switcher between family members' pages (filled by member.js) -->
+<nav class="family-bar" id="familyBar" hidden></nav>
+
+<!-- Each family member's own page (Sanish, then Anitta/Shane/Sam), built from plans/<member>.js -->
+<div id="memberPage" hidden></div>
+
+<!-- Sean's program (static page, driven by js/app.js) -->
+<div id="seanPage">
+
 <div class="hero">
   <div class="hero-inner">
     <p class="eyebrow">Gym-based strength &amp; power program</p>
@@ -295,9 +304,14 @@
 
 </div>
 
+</div><!-- /seanPage -->
+
 <div id="toast" class="toast"></div>
 
+<script src="js/core.js"></script>
+<script src="plans/sanish.js"></script>
 <script src="js/app.js"></script>
+<script src="js/member.js"></script>
 
 </body>
 </html>

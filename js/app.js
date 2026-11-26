@@ -1,71 +1,17 @@
 (function(){
 
-  // =====================================================================
-  // 1) PASTE YOUR FIREBASE CONFIG HERE (from Firebase console ->
-  //    Project Settings -> Your apps -> Web app). Replace every value.
-  // =====================================================================
-  var firebaseConfig = {
-    apiKey: "AIzaSyDMLB_9mw3Pbz3afvW89o4hiwAsTc2-lTE",
-    authDomain: "sean-mb-dev-program.firebaseapp.com",
-    projectId: "sean-mb-dev-program",
-    storageBucket: "sean-mb-dev-program.firebasestorage.app",
-    messagingSenderId: "371232304001",
-    appId: "1:371232304001:web:45a98b273253b929b4d680"
-  };
-
-  // =====================================================================
-  // 2) Who can sign in, and as whom, lives in Firestore at
-  //    allowedUsers/{email} = { memberId, role: "member" | "admin" }
-  //    (edited only in the Firebase console, so emails stay out of this
-  //    public code). This page is Sean's program: Sean edits it; the admin
-  //    sees it read-only. Enforced here AND in firestore.rules.
-  // =====================================================================
+  // This page is Sean's program: Sean edits it; the admin sees it read-only.
+  // Shared setup (Firebase, emulator, -dev records, helpers) is in js/core.js.
   var PAGE_MEMBER = "sean";
-  // Local testing (localhost) uses a separate "<member>-dev" record so test
-  // clicks never touch real history. The live site always uses the real one.
-  var IS_LOCAL = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  // ?emulator=1 on localhost talks to the local Firebase emulator instead
-  // of the real project (fake accounts, fake data) for automated testing.
-  var USE_EMULATOR = IS_LOCAL && /[?&]emulator=1\b/.test(location.search);
-  var SHARED_DOC_ID = IS_LOCAL ? PAGE_MEMBER + "-dev" : PAGE_MEMBER;
-  if (IS_LOCAL) {
-    var badge = document.createElement('div');
-    badge.className = 'test-badge';
-    badge.textContent = USE_EMULATOR ? 'EMULATOR (' + SHARED_DOC_ID + ')' : 'TEST DATA (' + SHARED_DOC_ID + ')';
-    document.body.appendChild(badge);
-  }
-
-  firebase.initializeApp(firebaseConfig);
-  var auth = firebase.auth();
-  var db = firebase.firestore();
-  var provider = new firebase.auth.GoogleAuthProvider();
-
-  if (USE_EMULATOR) {
-    auth.useEmulator('http://127.0.0.1:9099');
-    db.useEmulator('127.0.0.1', 8080);
-  } else {
-    // Keep working (and queue writes) through flaky gym wifi/cell signal \u2014
-    // this is the main fix for "sometimes marking complete doesn't stick."
-    // (Skipped for the emulator so fake data never lands in the real cache.)
-    db.enablePersistence().catch(function(err){
-      console.warn('Offline persistence not enabled:', err.code);
-    });
-  }
-
-  var BACKDATE_MAX_DAYS = 7;
+  var SHARED_DOC_ID = Core.docIdFor(PAGE_MEMBER);
+  var auth = Core.auth, db = Core.db, provider = Core.provider;
+  var isoWeekKey = Core.isoWeekKey, localDateKey = Core.localDateKey, newId = Core.newId, showToast = Core.showToast;
+  var BACKDATE_MAX_DAYS = Core.BACKDATE_MAX_DAYS;
 
   var state = { sessions: [], phase: "1", vj: {} };
   var currentUser = null;
   var unsubscribeDoc = null;
 
-  function isoWeekKey(d){
-    d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-    var dayNum = d.getUTCDay() || 7;
-    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-    var yearStart = new Date(Date.UTC(d.getUTCFullYear(),0,1));
-    var weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
-    return d.getUTCFullYear() + '-W' + String(weekNo).padStart(2,'0');
-  }
   function currentWeekKey(){ return isoWeekKey(new Date()); }
   function labelFor(day){ return { day1:'Day 1', day2:'Day 2', day3:'Day 3', day4:'Day 4' }[day] || day; }
   var DAY_ICONS = { day1: '\u{1F9B5}', day2: '\u{1F4AA}', day3: '\u26A1', day4: '\u{1F504}' };
@@ -76,7 +22,6 @@
   // happened (`at`) and when it was logged (`loggedAt`). Replaces the old
   // "<week>-<day>" completions map, which couldn't record a forgotten
   // check-in on its real date or repeat a day within a week. ----
-  function newId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
   function sessionsNewestFirst(){
     return state.sessions.slice().sort(function(a, b){ return new Date(b.at) - new Date(a.at); });
   }
@@ -227,16 +172,6 @@
       .catch(function(){ state.sessions = before; render(); showToast("Couldn't save — check your connection"); });
   });
 
-  var toastTimer = null;
-  function showToast(msg){
-    var el = document.getElementById('toast');
-    if (!el) return;
-    el.textContent = msg;
-    el.classList.add('show');
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2400);
-  }
-
   function updateVjInputs(){
     ['vj1','vj4','vj8','vj12'].forEach(function(id){
       var el = document.getElementById(id);
@@ -260,8 +195,6 @@
   // ---- Calendar ----
   var calMonthOffset = 0;
   var DOW_TO_DAY = { 2: 'day1', 4: 'day2', 5: 'day3', 6: 'day4' }; // Tue/Thu/Fri/Sat
-
-  function localDateKey(d){ return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 
   // Built from actual completion timestamps, not the nominal Tue/Thu/Fri/Sat
   // slots — so a workout done on a swapped day (practice got cancelled, he
@@ -614,14 +547,6 @@
     gateCard.innerHTML = '<b>Your own plan is coming soon.</b> This page is Sean\'s program \u2014 your section will appear here once it\'s ready.';
   }
 
-  // Look up who this is in allowedUsers/{email}. Missing record (or a
-  // permission error) means "not part of the family list".
-  function lookupMember(user){
-    return db.collection('allowedUsers').doc(user.email).get()
-      .then(function(snap){ return snap.exists ? snap.data() : null; })
-      .catch(function(err){ console.warn('allowedUsers lookup failed', err.code); return null; });
-  }
-
   var authGeneration = 0;
   auth.onAuthStateChanged(function(user){
     if (unsubscribeDoc) { unsubscribeDoc(); unsubscribeDoc = null; }
@@ -636,7 +561,7 @@
       return;
     }
 
-    lookupMember(user).then(function(member){
+    Core.lookupMember(user).then(function(member){
       if (gen !== authGeneration) return; // signed out/in again meanwhile
       // Never show a previous account's data while deciding what this one sees.
       state = { sessions: [], phase: "1", vj: {} };
