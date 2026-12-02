@@ -346,3 +346,86 @@
   .welcome-actions { margin: 8px 0 10px; }
   .welcome-actions .auth-btn { font-size: 0.95rem; padding: 12px 20px; }
   .welcome-note { font-size: 0.85rem; color: var(--ink-soft); }
+
+  /* ---- Bottom tabs: Today · Plan · History · Family (js/tabs.js) ---- */
+  /* Only the active tab's blocks show. Signed out (no data-tab on body) shows the welcome screen instead. */
+  body[data-tab="today"]   [data-tab]:not([data-tab="today"]),
+  body[data-tab="plan"]    [data-tab]:not([data-tab="plan"]),
+  body[data-tab="history"] [data-tab]:not([data-tab="history"]),
+  body[data-tab="family"]  [data-tab]:not([data-tab="family"]) { display: none !important; }
+  html { scroll-padding-top: 16px; }
+  body[data-tab] { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  body[data-tab] .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+
+  .tab-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; justify-content: space-around;
+    background: var(--surface); border-top: 1px solid var(--line);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -2px 12px rgba(0,0,0,0.06); }
+  .tab-bar[hidden] { display: none; }
+  .tab-btn { flex: 1 1 0; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    text-decoration: none; color: var(--ink-soft); font-family: "Oswald", sans-serif; font-weight: 500; font-size: 0.74rem; border-radius: 10px; }
+  .tab-icon { font-size: 1.3rem; line-height: 1; filter: grayscale(0.6); opacity: 0.75; }
+  .tab-btn[aria-current="page"] { color: var(--cobalt); background: var(--surface-2); font-weight: 600; }
+  .tab-btn[aria-current="page"] .tab-icon { filter: none; opacity: 1; }
+
+  /* Each tab's content */
+  .tab-panel { padding-top: 16px; }
+  .tab-panel > section { margin-top: 28px; }
+  .tab-panel .section-head h2 { font-size: 1.25rem; }
+
+  /* Today */
+  .today-head { margin-bottom: 12px; }
+  .today-hi { font-size: 1.6rem; margin: 0 0 4px; }
+  .today-goal { margin: 0 0 10px; color: var(--ink-soft); }
+  .today-goal b { color: var(--ink); }
+  .week-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; max-width: 420px; }
+  .wk-day { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .wk-dot { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: var(--surface-2); border: 1.5px solid var(--line); font-size: 1.05rem; }
+  .wk-day.done .wk-dot { background: var(--ok-soft); border-color: var(--ok); }
+  .wk-day.today .wk-dot { outline: 2px solid var(--cobalt); outline-offset: 2px; }
+  .wk-day.future .wk-dot { opacity: 0.5; }
+  .wk-name { font-size: 0.7rem; color: var(--ink-soft); font-family: "Oswald", sans-serif; }
+  .log-panel .complete-btn { font-size: 1rem; padding: 14px 16px; margin-top: 10px; }
+  .today-workout { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .today-workout > summary { cursor: pointer; font-weight: 600; color: var(--cobalt-ink); min-height: 44px; display: flex; align-items: center; }
+  .plan-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 6px; color: var(--cobalt-ink); font-weight: 600; text-decoration: none; }
+  .board-mini { display: flex; align-items: center; gap: 4px; min-height: 48px; margin-top: 16px; padding: 10px 14px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); text-decoration: none; font-size: 0.92rem; }
+  .board-mini:empty { display: none; }
+
+  /* Plan */
+  .plan-head h1 { font-size: clamp(1.6rem, 6vw, 2.2rem); margin: 0 0 8px; line-height: 1.1; }
+  .plan-head .sub { color: var(--ink-soft); margin: 0 0 12px; }
+  .plan-head + .log-q, .tab-panel .phase-picker { margin-top: 14px; }
+  .tab-panel .phase-picker { display: flex; gap: 6px; }
+  .loc-picker { margin-bottom: 8px; }
+
+  /* History */
+  .history-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; }
+  .history-stats .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .cal-key { margin-top: 10px; font-size: 0.82rem; color: var(--ink-soft); }
+
+  /* Family */
+  .family-board { border-bottom: 0; padding: 16px 16px 0; background: transparent; }
+  .board-head { cursor: default; }
+  .board-title { margin: 0; font-size: 1.25rem; }
+  .account-card .auth-row { justify-content: space-between; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .family-bar { position: static; }
+  /* Today fits above the tab bar: one-row admin switcher, tighter card */
+  .family-bar { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-top: 6px; padding-bottom: 6px; }
+  .family-bar::-webkit-scrollbar { display: none; }
+  .family-tab { flex: 0 0 auto; }
+  .family-bar-label { flex: 0 0 auto; }
+  .board-mini { display: block; line-height: 1.5; }
+  .wk-dot { width: 34px; height: 34px; }
+  .tab-panel .next-card { padding: 14px; }
+  .tab-panel .next-head h3 { font-size: 1.05rem; }
+  .log-panel .complete-btn { margin-top: 12px; }
+  .tab-panel .slot-pick { margin-top: 8px; }
+  .tab-panel .phase-suggest { margin-top: 14px; }
+  .log-q { margin-top: 4px; }
+  .today-workout > summary { list-style: none; gap: 8px; }
+  .today-workout > summary::-webkit-details-marker { display: none; }
+  .today-workout > summary::before { content: "\25B8"; display: inline-block; transition: transform .15s; }
+  .today-workout[open] > summary::before { transform: rotate(90deg); }
+  @media (hover: hover) { .tab-btn:hover { color: var(--ink); background: var(--surface-2); } .board-mini:hover, .plan-link:hover { border-color: var(--cobalt); text-decoration: underline; } }

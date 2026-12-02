@@ -185,7 +185,30 @@
       .catch(function(err){ console.warn('Leaderboard update failed', err.code || err); });
   }
 
+  // Mon–Sun circles for the current week, each showing the icon of the last
+  // thing logged that day (iconFor(session)); today gets a ring.
+  function weekStripHtml(sessions, iconFor){
+    var now = new Date();
+    var monday = new Date(now); monday.setHours(0, 0, 0, 0);
+    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+    var byDay = {};
+    sessions.slice().sort(function(a, b){ return new Date(a.at) - new Date(b.at); })
+      .forEach(function(s){ byDay[localDateKey(new Date(s.at))] = iconFor(s); });
+    var html = '';
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(monday); d.setDate(monday.getDate() + i);
+      var icon = byDay[localDateKey(d)];
+      var isToday = localDateKey(d) === localDateKey(now);
+      var label = d.toLocaleDateString(undefined, { weekday: 'short' });
+      html += '<li class="wk-day' + (icon ? ' done' : '') + (isToday ? ' today' : '') + (d > now && !isToday ? ' future' : '') + '"' +
+        ' aria-label="' + escapeHtml(d.toLocaleDateString(undefined, { weekday: 'long' }) + (icon ? ': done' : '')) + '">' +
+        '<span class="wk-dot" aria-hidden="true">' + (icon || '') + '</span><span class="wk-name" aria-hidden="true">' + escapeHtml(label.slice(0, 2)) + '</span></li>';
+    }
+    return '<ol class="week-strip">' + html + '</ol>';
+  }
+
   window.Core = {
+    weekStripHtml: weekStripHtml,
     weekPct: weekPct, computeSummary: computeSummary, publishSummary: publishSummary, weekMonthKey: weekMonthKey, addWeeks: addWeeks,
     auth: auth, db: db, provider: provider,
     IS_LOCAL: IS_LOCAL, USE_EMULATOR: USE_EMULATOR,

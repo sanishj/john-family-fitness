@@ -48,11 +48,11 @@
   </div></div>
 </div>
 
-<!-- Family leaderboard (filled by leaderboard.js once a family member signs in) -->
-<section class="family-board" id="familyBoard" hidden></section>
-
 <!-- Admin-only switcher between family members' pages (filled by member.js) -->
 <nav class="family-bar" id="familyBar" hidden></nav>
+
+<!-- Family leaderboard (leaderboard.js), shown on the Family tab -->
+<section class="family-board" id="familyBoard" data-tab="family" hidden></section>
 
 <!-- Each family member's own page (Sanish, then Anitta/Shane/Sam), built from plans/<member>.js -->
 <div id="memberPage" hidden></div>
@@ -60,42 +60,45 @@
 <!-- Sean's program (static page, driven by js/app.js) -->
 <div id="seanPage" hidden>
 
-<div class="hero">
-  <div class="hero-inner">
+<!-- TODAY: next day + one big check-in button (filled by app.js) -->
+<div class="wrap tab-panel" data-tab="today">
+  <div class="gate-card" id="gateCard" style="display:none;"></div>
+  <div class="today-head">
+    <h1 class="today-hi" id="seanHi">Hi Sean 👋</h1>
+    <p class="today-goal" id="seanGoal"></p>
+    <div id="seanWeekStrip"></div>
+  </div>
+  <div class="log-panel" id="seanToday"></div>
+  <div class="phase-suggest" id="phaseSuggestBanner" style="display:none;">
+    <span class="suggest-text" id="phaseSuggestText"></span>
+    <div class="suggest-actions">
+      <button class="suggest-btn" id="phaseSuggestSwitch" type="button">Switch now</button>
+      <button class="suggest-dismiss" id="phaseSuggestDismiss" type="button" title="Not yet">Not yet</button>
+    </div>
+  </div>
+  <a class="board-mini" href="#family"></a>
+</div>
+
+<!-- PLAN: the full program -->
+<div class="wrap tab-panel" data-tab="plan">
+
+<div class="plan-head">
     <p class="eyebrow">Gym-based strength &amp; power program</p>
     <h1>Middle Blocker Development Program</h1>
-    <p class="sub">A 12-week plan built around Planet Fitness equipment and your Mon/Wed club practice schedule. Sign in to check off days and log your vertical jump — it syncs across any device.</p>
+    <p class="sub">A 12-week plan built around Planet Fitness equipment and your Mon/Wed club practice schedule.</p>
     <div class="chips">
       <div class="chip"><b>12 weeks</b> · 3 phases</div>
       <div class="chip"><b>4 gym days</b> / week</div>
       <div class="chip"><b>60–90 min</b> per session</div>
       <div class="chip">Planet Fitness equipment only</div>
     </div>
-  </div>
 </div>
-
-<div class="tracker-bar">
-  <div class="tracker-inner">
-    <div class="tracker-row">
-      <div class="tracker-stats">
-        <div class="stat"><b id="statWeek">– / 4</b>this week</div>
-        <div class="stat"><b id="statNextUp">–</b>next up</div>
-        <div class="stat"><b id="statTotal">–</b>total sessions</div>
-      </div>
-      <div class="phase-picker" id="phasePicker">
-        <button class="phase-btn" data-phase="1" disabled>Phase 1</button>
-        <button class="phase-btn" data-phase="2" disabled>Phase 2</button>
-        <button class="phase-btn" data-phase="3" disabled>Phase 3</button>
-      </div>
-      <div class="auth-row" id="authRow">
-        <button class="auth-btn google" id="signInBtn">Sign in with Google</button>
-      </div>
-    </div>
-    <div class="gate-card" id="gateCard" style="display:none;"></div>
-  </div>
+<p class="log-q">Your phase</p>
+<div class="phase-picker" id="phasePicker">
+  <button class="phase-btn" data-phase="1" disabled>Phase 1</button>
+  <button class="phase-btn" data-phase="2" disabled>Phase 2</button>
+  <button class="phase-btn" data-phase="3" disabled>Phase 3</button>
 </div>
-
-<div class="wrap">
 
 <section>
   <div class="section-head"><span class="section-num">01</span><h2>Why this program</h2></div>
@@ -110,14 +113,7 @@
     <div class="phase-card p2"><div class="wk">Weeks 5–8</div><h3>Phase 2 — Build</h3><p>Strength loads increase. Plyometrics progress to moderate-intensity jumps with full recovery between reps.</p></div>
     <div class="phase-card p3"><div class="wk">Weeks 9–12</div><h3>Phase 3 — Power</h3><p>Heavier strength work paired with reactive, match-specific power: depth jumps, single-leg power, and blocking-footwork drills.</p></div>
   </div>
-  <p style="margin-top:14px;">Sign in, then tap <b>Phase 1 / 2 / 3</b> at the top to highlight the right sets &amp; reps for where you are right now.</p>
-  <div class="phase-suggest" id="phaseSuggestBanner" style="display:none;">
-    <span class="suggest-text" id="phaseSuggestText"></span>
-    <div class="suggest-actions">
-      <button class="suggest-btn" id="phaseSuggestSwitch" type="button">Switch now</button>
-      <button class="suggest-dismiss" id="phaseSuggestDismiss" type="button" title="Not yet">Not yet</button>
-    </div>
-  </div>
+  <p style="margin-top:14px;">Sign in, then tap <b>Phase 1 / 2 / 3</b> above to highlight the right sets &amp; reps for where you are right now.</p>
 </section>
 
 <section>
@@ -282,8 +278,18 @@
   <p style="margin-top:14px;">Most Planet Fitness locations don't carry a barbell/squat rack or bumper plates — that's why the heavier lower-body lifts use the Smith machine or dumbbells instead.</p>
 </section>
 
+</div><!-- /plan -->
+
+<!-- HISTORY: stats, jump tracker, calendar, log -->
+<div class="wrap tab-panel" data-tab="history">
+<div class="history-stats">
+  <div class="stat"><b id="statWeek">– / 4</b>this week</div>
+  <div class="stat"><b id="statNextUp">–</b>next up</div>
+  <div class="stat"><b id="statTotal">–</b>all-time</div>
+</div>
+
 <section>
-  <div class="section-head"><span class="section-num">09</span><h2>Vertical jump tracker</h2></div>
+  <div class="section-head"><h2>Vertical jump tracker</h2></div>
   <p>Every 4 weeks, test your standing vertical jump. Two ways to measure it, since Planet Fitness doesn't have a markable wall:</p>
   <ul class="plain">
     <li><b>Phone app (recommended):</b> a free jump-measurement app (My Jump 2, TrueVert, or similar) films the jump and calculates height from flight time — just as accurate as a wall test, and works anywhere there's open floor.</li>
@@ -300,13 +306,13 @@
 </section>
 
 <section>
-  <div class="section-head"><span class="section-num">10</span><h2>Calendar view</h2></div>
+  <div class="section-head"><h2>Calendar</h2></div>
   <p>A month at a glance for spotting patterns — filled green means that gym day got done.</p>
   <div class="cal-card">
     <div class="cal-nav">
-      <button class="cal-nav-btn" id="calPrev" type="button">‹</button>
+      <button class="cal-nav-btn" id="calPrev" type="button" aria-label="Previous month">‹</button>
       <div class="cal-month-label" id="calMonthLabel"></div>
-      <button class="cal-nav-btn" id="calNext" type="button">›</button>
+      <button class="cal-nav-btn" id="calNext" type="button" aria-label="Next month">›</button>
     </div>
     <div class="cal-grid" id="calGrid"></div>
     <div class="cal-legend">
@@ -319,7 +325,7 @@
 </section>
 
 <section>
-  <div class="section-head"><span class="section-num">11</span><h2>Activity log</h2></div>
+  <div class="section-head"><h2>Activity log</h2></div>
   <p>Every time a day gets marked complete, it shows up here with a date and time — the clearest way to confirm something actually saved, especially on spotty gym wifi.</p>
   <div id="activityLog"></div>
 </section>
@@ -328,6 +334,14 @@
   Built for Sean — pair this with consistent sleep (8–10 hrs for a developing athlete) and regular meals with enough protein to support recovery. If anything here conflicts with guidance from a team athletic trainer, physical therapist, or doctor, defer to them.
 </footer>
 
+</div><!-- /history -->
+
+<!-- FAMILY: leaderboard is the shared #familyBoard; this is the account card -->
+<div class="wrap tab-panel" data-tab="family">
+  <section class="account-card">
+    <div class="section-head"><h2>Account</h2></div>
+    <div class="auth-row" id="authRow"><button class="auth-btn google" id="signInBtn">Sign in with Google</button></div>
+  </section>
 </div>
 
 </div><!-- /seanPage -->
@@ -335,6 +349,7 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="js/core.js"></script>
+<script src="js/tabs.js"></script>
 <script src="plans/sanish.js"></script>
 <script src="plans/anitta.js"></script>
 <script src="plans/shane.js"></script>

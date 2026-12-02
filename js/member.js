@@ -87,6 +87,7 @@
     page.hidden = true; page.innerHTML = '';
     seanPage.hidden = true;
     welcome.hidden = false;
+    window.Tabs.enable(false);
     var m = document.getElementById('welcomeMsg');
     m.hidden = !msg; m.textContent = msg || '';
     document.getElementById('welcomeActions').innerHTML = signedIn
@@ -106,6 +107,7 @@
     welcome.hidden = true;
     page.hidden = true; page.innerHTML = '';
     seanPage.hidden = false;
+    window.Tabs.enable(true);
   }
 
   function switchTo(id){
@@ -119,6 +121,7 @@
     welcome.hidden = true;
     seanPage.hidden = true;
     page.hidden = false;
+    window.Tabs.enable(true);
     buildPage();
     listen();
   }
@@ -213,95 +216,92 @@
     var phaseCards = p.phases.map(function(ph){
       return '<div class="phase-card p' + ph.id + '"><div class="wk">' + esc(ph.weeks) + '</div><h3>Phase ' + ph.id + ' — ' + esc(ph.name) + '</h3><p>' + esc(ph.text) + '</p></div>';
     }).join('');
-    var whoTitle = canEdit ? '' : '<p class="viewing-note">You’re viewing ' + esc(p.name) + '’s plan (read-only).</p>';
-
-    var secNo = 0;
-    function num(){ secNo++; return secNo < 10 ? '0' + secNo : String(secNo); }
+    var readOnlyNote = canEdit ? '' : '<p class="viewing-note">You’re viewing ' + esc(p.name) + '’s plan (read-only).</p>';
+    var otherKinds = p.activities.filter(function(a){ return a.kind !== 'plan'; });
+    var locToggle = planLocations().length > 1
+      ? '<div class="act-picker loc-picker" role="group" aria-label="Which version to show">' + planLocations().map(function(a){
+          return '<button type="button" class="act-btn" data-activity="' + a.id + '">' + a.icon + ' ' + esc(a.label) + '</button>';
+        }).join('') + '</div>'
+      : '';
+    function head(title){ return '<div class="section-head"><h2>' + title + '</h2></div>'; }
 
     page.innerHTML =
-      '<div class="hero"><div class="hero-inner">' +
-        '<p class="eyebrow">' + esc(p.eyebrow) + '</p>' +
-        '<h1>' + esc(p.title) + '</h1>' +
-        '<p class="sub">' + esc(p.sub) + '</p>' +
-        '<div class="chips">' + p.chips.map(function(c){ return '<div class="chip">' + c + '</div>'; }).join('') + '</div>' +
-      '</div></div>' +
-      '<div class="tracker-bar"><div class="tracker-inner"><div class="tracker-row">' +
-        '<div class="tracker-stats">' +
-          '<div class="stat"><b data-stat="week">–</b>this week</div>' +
-          '<div class="stat"><b data-stat="next">–</b>next up</div>' +
-          '<div class="stat"><b data-stat="free">–</b>' + esc(p.otherStatLabel || 'freestyle this wk') + '</div>' +
-          '<div class="stat"><b data-stat="total">–</b>total</div>' +
+      // ---------------- TODAY ----------------
+      '<div class="wrap tab-panel" data-tab="today">' + readOnlyNote +
+        '<div class="gate-card" data-role="gate" style="display:none;"></div>' +
+        '<div class="today-head">' +
+          '<h1 class="today-hi">' + (canEdit ? 'Hi ' + esc(p.name) + ' \u{1F44B}' : esc(p.name) + '’s week') + '</h1>' +
+          '<p class="today-goal" data-role="todayGoal"></p>' +
+          '<div data-role="weekStrip"></div>' +
         '</div>' +
-        '<div class="phase-picker">' + phaseBtns + '</div>' +
-        '<div class="auth-row" data-role="auth"></div>' +
-      '</div><div class="gate-card" data-role="gate" style="display:none;"></div></div></div>' +
-
-      '<div class="wrap">' + whoTitle +
-      '<section>' +
-        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>Log a workout</h2></div>' +
         '<p class="log-q">' + esc(p.activityQuestion || 'Where are you working out?') + '</p>' +
         '<div class="act-picker" role="group" aria-label="' + esc(p.activityQuestion || 'Where are you working out?') + '">' + actBtns + '</div>' +
         '<div class="log-panel" data-role="logPanel"></div>' +
-      '</section>' +
-
-      '<section>' +
-        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>How the plan works</h2></div>' +
-        p.why.map(function(t){ return '<p>' + esc(t) + '</p>'; }).join('') +
-        '<div class="phases">' + phaseCards + '</div>' +
         '<div class="phase-suggest" data-role="suggest" style="display:none;"><span class="suggest-text"></span>' +
           '<div class="suggest-actions"><button class="suggest-btn" type="button" data-act="switch">Switch now</button>' +
           '<button class="suggest-dismiss" type="button" data-act="dismiss">Not yet</button></div></div>' +
-      '</section>' +
+        '<a class="board-mini" href="#family"></a>' +
+      '</div>' +
 
-      '<section>' +
-        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>Warm-up — every session</h2></div>' +
-        '<ul class="plain">' + p.warmup.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
-      '</section>' +
+      // ---------------- PLAN ----------------
+      '<div class="wrap tab-panel" data-tab="plan">' +
+        '<div class="plan-head"><p class="eyebrow">' + esc(p.eyebrow) + '</p><h1>' + esc(p.title) + '</h1><p class="sub">' + esc(p.sub) + '</p>' +
+          '<div class="chips">' + p.chips.map(function(c){ return '<div class="chip">' + c + '</div>'; }).join('') + '</div></div>' +
+        '<p class="log-q">Your phase</p><div class="phase-picker">' + phaseBtns + '</div>' +
+        '<section>' + head('The ' + (NUMBER_WORDS[p.rotation.length] || p.rotation.length) + ' workouts') +
+          (locToggle ? '<p class="next-note">Showing the <b data-role="locName"></b> version.</p>' + locToggle : '<span data-role="locName" hidden></span>') +
+          '<div class="legend"><span><span class="dot p1"></span>Phase 1 (wk 1–4)</span><span><span class="dot p2"></span>Phase 2 (wk 5–8)</span><span><span class="dot p3"></span>Phase 3 (wk 9–12)</span></div>' +
+          '<div data-role="allWorkouts"></div>' +
+        '</section>' +
+        '<section>' + head('Warm-up — every session') +
+          '<ul class="plain">' + p.warmup.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+        '</section>' +
+        '<section>' + head('Cool-down + safety') +
+          '<ul class="plain">' + p.cooldown.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+          '<div class="callout"><h3>Train smart</h3><ul class="plain">' + p.safety.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' +
+        '</section>' +
+        (p.extraSections || []).map(function(x){
+          return '<section>' + head(esc(x.title)) +
+            (x.intro ? '<p>' + esc(x.intro) + '</p>' : '') +
+            '<div class="ex-list">' + x.items.map(function(it){
+              return '<div class="ex-card"><div class="ex-top"><span class="ex-name">' + esc(it.name) + '</span>' + (it.dose ? '<span class="ex-dose"><b>' + esc(it.dose) + '</b></span>' : '') + '</div>' +
+                '<div class="cue">' + esc(it.how) + '</div>' +
+                (it.search ? '<div class="ex-media"><a class="watch-link" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(it.search) + '" target="_blank" rel="noopener">▶ Watch examples</a></div>' : '') + '</div>';
+            }).join('') + '</div></section>';
+        }).join('') +
+        '<section>' + head('Equipment') +
+          p.equipment.map(function(e){ return '<p><b>' + esc(e.label) + ':</b> ' + esc(e.text) + '</p>'; }).join('') +
+        '</section>' +
+        '<section>' + head('How the plan works') +
+          p.why.map(function(t){ return '<p>' + esc(t) + '</p>'; }).join('') +
+          '<div class="phases">' + phaseCards + '</div>' +
+        '</section>' +
+      '</div>' +
 
-      '<section>' +
-        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>The ' + (NUMBER_WORDS[p.rotation.length] || p.rotation.length) + ' workouts</h2></div>' +
-        (planLocations().length > 1 ? '<p>Showing the <b data-role="locName"></b> version. Switch ' + planLocations().map(function(a){ return esc(a.label); }).join(' / ') + ' in section 01 to see the other.</p>' : '<span data-role="locName" hidden></span>') +
-        '<div class="legend"><span><span class="dot p1"></span>Phase 1 (wk 1–4)</span><span><span class="dot p2"></span>Phase 2 (wk 5–8)</span><span><span class="dot p3"></span>Phase 3 (wk 9–12)</span></div>' +
-        '<div data-role="allWorkouts"></div>' +
-      '</section>' +
-
-      '<section>' +
-        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>Cooldown + safety</h2></div>' +
-        '<ul class="plain">' + p.cooldown.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
-        '<div class="callout"><h3>Train smart</h3><ul class="plain">' + p.safety.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' +
-      '</section>' +
-
-      (p.extraSections || []).map(function(x){
-        return '<section><div class="section-head"><span class="section-num">' + num() + '</span><h2>' + esc(x.title) + '</h2></div>' +
-          (x.intro ? '<p>' + esc(x.intro) + '</p>' : '') +
-          '<div class="ex-list">' + x.items.map(function(it){
-            return '<div class="ex-card"><div class="ex-top"><span class="ex-name">' + esc(it.name) + '</span>' + (it.dose ? '<span class="ex-dose"><b>' + esc(it.dose) + '</b></span>' : '') + '</div>' +
-              '<div class="cue">' + esc(it.how) + '</div>' +
-              (it.search ? '<div class="ex-media"><a class="watch-link" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(it.search) + '" target="_blank" rel="noopener">▶ Watch examples</a></div>' : '') + '</div>';
-          }).join('') + '</div></section>';
-      }).join('') +
-
-      '<section>' +
-        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>Equipment</h2></div>' +
-        p.equipment.map(function(e){ return '<p><b>' + esc(e.label) + ':</b> ' + esc(e.text) + '</p>'; }).join('') +
-      '</section>' +
-
-      '<section>' +
-        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>Calendar</h2></div>' +
-        '<div class="cal-card"><div class="cal-nav">' +
-          '<button class="cal-nav-btn" type="button" data-cal="-1">‹</button><div class="cal-month-label" data-role="calLabel"></div>' +
-          '<button class="cal-nav-btn" type="button" data-cal="1">›</button></div>' +
-          '<div class="cal-grid" data-role="calGrid"></div>' +
-          '<p style="margin-top:10px;font-size:0.82rem;color:var(--ink-soft);">' +
-            p.rotation.map(function(k){ return p.workouts[k].icon + ' ' + k + ' ' + esc(p.workouts[k].name); }).join(' &nbsp; ') +
-            ' &nbsp; ' + p.activities.filter(function(a){ return a.kind !== 'plan'; }).map(function(a){ return a.icon + ' ' + esc(a.label); }).join(' &nbsp; ') + '</p>' +
+      // ---------------- HISTORY ----------------
+      '<div class="wrap tab-panel" data-tab="history">' +
+        '<div class="history-stats">' +
+          '<div class="stat"><b data-stat="week">–</b>this week</div>' +
+          '<div class="stat"><b data-stat="next">–</b>next up</div>' +
+          '<div class="stat"><b data-stat="free">–</b>' + esc(p.otherStatLabel || 'freestyle this wk') + '</div>' +
+          '<div class="stat"><b data-stat="total">–</b>all-time</div>' +
         '</div>' +
-      '</section>' +
+        '<section>' + head('Calendar') +
+          '<div class="cal-card"><div class="cal-nav">' +
+            '<button class="cal-nav-btn" type="button" data-cal="-1" aria-label="Previous month">‹</button><div class="cal-month-label" data-role="calLabel"></div>' +
+            '<button class="cal-nav-btn" type="button" data-cal="1" aria-label="Next month">›</button></div>' +
+            '<div class="cal-grid" data-role="calGrid"></div>' +
+            '<p class="cal-key">' +
+              p.rotation.map(function(k){ return p.workouts[k].icon + ' ' + k + ' ' + esc(p.workouts[k].name); }).join(' &nbsp; ') +
+              ' &nbsp; ' + otherKinds.map(function(a){ return a.icon + ' ' + esc(a.label); }).join(' &nbsp; ') + '</p>' +
+          '</div>' +
+        '</section>' +
+        '<section>' + head('Activity log') + '<div data-role="log"></div></section>' +
+      '</div>' +
 
-      '<section>' +
-        '<div class="section-head"><span class="section-num">' + num() + '</span><h2>Activity log</h2></div>' +
-        '<div data-role="log"></div>' +
-      '</section>' +
+      // ---------------- FAMILY (the leaderboard itself is the shared #familyBoard above) ----------------
+      '<div class="wrap tab-panel" data-tab="family">' +
+        '<section class="account-card">' + head('Account') + '<div class="auth-row" data-role="auth"></div></section>' +
       '</div>';
 
     refresh();
@@ -357,11 +357,13 @@
       html =
         '<div class="next-card">' +
           '<div class="next-head"><span class="day-tag">' + w.icon + ' ' + slot + '</span><div><h3>' + esc(w.name) + (planLocations().length > 1 ? ' — ' + esc(act.label) + ' version' : '') + '</h3><p class="next-focus">' + esc(w.focus) + '</p></div></div>' +
-          (slot === next ? '<p class="next-note">This is your <b>next workout</b> in the rotation.</p>' : '<p class="next-note">You picked a different workout than the next one up (' + next + '). That’s fine — the rotation continues from whatever you log.</p>') +
-          '<label class="slot-pick">Doing a different one? <select name="workout" data-role="slotSelect"' + dis + '>' + opts + '</select></label>' +
-          workoutHtml(slot, act.location) +
-          '<button class="complete-btn" type="button" data-role="logBtn"' + dis + '><span class="check">✓</span>Log ' + slot + ' · ' + esc(w.name) + ' (' + esc(act.label) + ') done</button>' +
+          '<button class="complete-btn" type="button" data-role="logBtn"' + dis + '><span class="check">✓</span>Log ' + slot + ' · ' + esc(w.name) + (planLocations().length > 1 ? ' (' + esc(act.label) + ')' : '') + ' done</button>' +
           backdateHtml() +
+          (slot === next ? '' : '<p class="next-note">You picked a different workout than the next one up (' + next + '). That’s fine — the rotation continues from whatever you log.</p>') +
+          '<label class="slot-pick">Doing a different one? <select name="workout" data-role="slotSelect"' + dis + '>' + opts + '</select></label>' +
+          '<details class="today-workout" data-role="workoutFold"' + (workoutOpen() ? ' open' : '') + '><summary>Show today’s workout (' + countExercises(slot, act.location) + ' exercises)</summary>' +
+            workoutHtml(slot, act.location) +
+          '</details>' +
         '</div>';
     } else {
       html =
@@ -379,6 +381,12 @@
     panel.innerHTML = html;
     applyPhase();
   }
+  // Whether the exercise list on Today starts open (remembered per phone).
+  function workoutOpen(){ try { return localStorage.getItem('showWorkout') === '1'; } catch (e) { return false; } }
+  function countExercises(slot, location){
+    return (plan.workouts[slot][location] || []).reduce(function(n, b){ return n + b.items.length; }, 0);
+  }
+
   function backdateHtml(){
     if (!canEdit) return '';
     return '<div class="backdate"><button type="button" class="backdate-link" data-role="bdLink">Did this on another day?</button>' +
@@ -421,6 +429,11 @@
   // ---- wiring (once; the page container is reused for every member) ----
   wirePage();
   function wirePage(){
+    page.addEventListener('toggle', function(ev){
+      if (ev.target.matches && ev.target.matches('[data-role="workoutFold"]')) {
+        try { localStorage.setItem('showWorkout', ev.target.open ? '1' : '0'); } catch (e) {}
+      }
+    }, true);
     page.addEventListener('click', onClick);
     page.addEventListener('change', function(ev){
       if (ev.target.matches('[data-role="slotSelect"]')) { ui.slot = ev.target.value; renderLogPanel(); }
@@ -564,7 +577,24 @@
     setGate(canEdit ? '' : '<b>Read-only view.</b> Only ' + esc(plan.name) + ' can log workouts here — you’re seeing live progress.');
   }
 
+  function renderToday(){
+    var wk = thisWeek();
+    var goals = weeklyGoals();
+    var goalText = goals.map(function(g){
+      var n = wk.filter(function(s){ return s.kind === g.kind; }).length;
+      var label = g.kind === 'plan' ? (planLocations().length > 1 || goals.length === 1 ? 'workouts' : 'gym') : (activityForSessionKind(g.kind).label || g.kind);
+      return (goals.length > 1 ? g.icon + ' ' : '') + '<b>' + n + ' of ' + g.target + '</b> ' + esc(label);
+    }).join(' · ');
+    var goalEl = q('todayGoal');
+    if (goalEl) goalEl.innerHTML = 'This week: ' + goalText;
+    var strip = q('weekStrip');
+    if (strip) strip.innerHTML = C.weekStripHtml(state.sessions, sessionIcon);
+    if (window.Board) window.Board.fillMini();
+  }
+  function activityForSessionKind(kind){ return plan.activities.filter(function(a){ return a.kind === kind; })[0] || {}; }
+
   function refreshStats(){
+    renderToday();
     var wk = thisWeek();
     var goals = weeklyGoals();
     var goalKinds = goals.map(function(g){ return g.kind; });

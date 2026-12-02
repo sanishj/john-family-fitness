@@ -14,8 +14,7 @@
     { id: 'annie', name: 'Annie', comingSoon: true }
   ];
   var unsub = null, gen = 0, me = null, rows = {};
-  var collapsed = false;
-  try { collapsed = localStorage.getItem('boardCollapsed') === '1'; } catch (e) {}
+  var collapsed = false;   // the board has its own Family tab now, so it's always open
 
   C.auth.onAuthStateChanged(function(user){
     var g = ++gen;
@@ -82,8 +81,8 @@
       (leader ? (lastChamp ? ' · ' : '') + 'Leading ' + esc(monthName(thisMonth)) + ': ' + esc(leader.name) + ' (' + leader.avg + '%)' : '');
 
     var html = '<div class="board-inner">' +
-      '<button type="button" class="board-head" aria-expanded="' + !collapsed + '"><span class="board-title">\u{1F3C5} Family this week</span>' +
-      '<span class="board-hint">% of your own weekly goal · \u{1F525} weeks in a row at goal</span><span class="chevron' + (collapsed ? '' : ' open') + '">▾</span></button>';
+      '<div class="board-head"><h2 class="board-title">\u{1F3C5} Family this week</h2>' +
+      '<span class="board-hint">% of your own weekly goal · \u{1F525} weeks in a row at goal</span></div>';
     if (!collapsed) {
       html += '<ol class="board-list">' + list.map(function(r, i){
         var mine = me && r.f.id === me.memberId;
@@ -105,12 +104,22 @@
     }
     html += '</div>';
     board.innerHTML = html;
+    fillMini();
   }
 
-  board.addEventListener('click', function(ev){
-    if (!ev.target.closest('.board-head')) return;
-    collapsed = !collapsed;
-    try { localStorage.setItem('boardCollapsed', collapsed ? '1' : '0'); } catch (e) {}
-    render();
-  });
+  // One-line teaser on the Today tab: "You're #2 of 5 this week · 67% · 🔥2 →".
+  function fillMini(){
+    var els = document.querySelectorAll('.board-mini');
+    if (!els.length || !me) return;
+    var list = FAMILY.filter(function(f){ return !f.comingSoon && rows[f.id]; })
+      .map(function(f){ return { id: f.id, c: current(rows[f.id]) }; });
+    list.sort(function(a, b){ return (b.c.pct - a.c.pct) || (b.c.streak - a.c.streak) || (b.c.total - a.c.total); });
+    var i = list.map(function(r){ return r.id; }).indexOf(me.memberId);
+    var text = i < 0
+      ? '\u{1F3C6} See how the family is doing this week <span aria-hidden="true">→</span>'
+      : '\u{1F3C6} You’re <b>#' + (i + 1) + '</b> of ' + list.length + ' this week · ' + list[i].c.pct + '%' +
+        (list[i].c.streak ? ' · \u{1F525}' + list[i].c.streak : '') + ' <span aria-hidden="true">→</span>';
+    els.forEach(function(el){ el.innerHTML = text; });
+  }
+  window.Board = { fillMini: fillMini };
 })();

@@ -122,7 +122,7 @@
   function isDone(rec){ return rec === true || !!(rec && rec.done); }
 
   function refreshButtons(){
-    document.querySelectorAll('.complete-btn').forEach(function(btn){
+    document.querySelectorAll('.complete-btn[data-day]').forEach(function(btn){
       if (btn.dataset.pending === 'true') return; // leave "Saving..." alone mid-flight
       var day = btn.getAttribute('data-day');
       var done = !!latestThisWeekFor(day);
@@ -306,7 +306,7 @@
     saveState().catch(function(){});
   });
 
-  function render(){ applyPhase(); refreshButtons(); updateStats(); updateVjInputs(); renderActivityLog(); renderCalendar(); checkPhaseSuggestion(); }
+  function render(){ applyPhase(); refreshButtons(); updateStats(); renderToday(); updateVjInputs(); renderActivityLog(); renderCalendar(); checkPhaseSuggestion(); }
 
   // ---- Firestore save (owner only — viewers never call this because
   // their controls are disabled, but this guard is a backstop). Returns
@@ -350,12 +350,13 @@
       btn.dataset.pending = 'false';
       btn.disabled = (currentRole !== 'owner');
       if (btn.classList.contains('complete-btn')) refreshButtons(); else btn.innerHTML = oldHtml;
+      renderToday();
       showToast(okMsg);
       return true;
     }).catch(function(err){
       console.error('Save failed', err);
       state.sessions = before;
-      updateStats(); renderActivityLog(); renderCalendar();
+      updateStats(); renderActivityLog(); renderCalendar(); renderToday();
       btn.dataset.pending = 'false';
       btn.disabled = (currentRole !== 'owner');
       btn.innerHTML = '<span class="check">⚠</span>Not saved — tap to retry';
@@ -396,7 +397,7 @@
   // ---- Complete buttons ----
   // Shows Saving... immediately, then a clear Saved/Failed result, so a
   // flaky connection is visible instead of silently not sticking.
-  document.querySelectorAll('.complete-btn').forEach(function(btn){
+  document.querySelectorAll('.complete-btn[data-day]').forEach(function(btn){
     var day = btn.getAttribute('data-day');
 
     btn.addEventListener('click', function(e){
@@ -415,16 +416,21 @@
       }
     });
 
-    // ---- "Did this on another day?" — log a forgotten workout on the
-    // date/time it really happened (up to BACKDATE_MAX_DAYS back, never
-    // in the future). ----
+    btn.insertAdjacentElement('afterend', makeBackdate(function(){ return day; }));
+  });
+
+  // ---- "Did this on another day?" — log a forgotten workout on the
+  // date/time it really happened (up to BACKDATE_MAX_DAYS back, never in
+  // the future). Shared by each day card and the Today card; getDay()
+  // says which day it logs. ----
+  function makeBackdate(getDay){
     var wrap = document.createElement('div');
     wrap.className = 'backdate';
-    wrap.style.display = 'none';
+    wrap.style.display = currentRole === 'owner' ? '' : 'none';
     wrap.innerHTML =
       '<button type="button" class="backdate-link">Did this on another day?</button>' +
       '<div class="backdate-form" hidden>' +
-        '<label>When did you do ' + labelFor(day) + '?' +
+        '<label>When did you do it?' +
           '<input type="datetime-local" class="backdate-input" name="whenDone"></label>' +
         '<div class="backdate-actions">' +
           '<button type="button" class="backdate-save auth-btn">Log it</button>' +
@@ -432,7 +438,6 @@
         '</div>' +
         '<p class="backdate-msg" role="status"></p>' +
       '</div>';
-    btn.insertAdjacentElement('afterend', wrap);
 
     var link = wrap.querySelector('.backdate-link');
     var form = wrap.querySelector('.backdate-form');
@@ -440,20 +445,12 @@
     var save = wrap.querySelector('.backdate-save');
     var msg = wrap.querySelector('.backdate-msg');
 
-    function toLocalInput(d){
-      var p = function(n){ return String(n).padStart(2, '0'); };
-      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
-    }
-    function earliestAllowed(){
-      var d = new Date(); d.setDate(d.getDate() - BACKDATE_MAX_DAYS); d.setHours(0, 0, 0, 0); return d;
-    }
-
     link.addEventListener('click', function(e){
       e.stopPropagation();
       var now = new Date();
-      input.min = toLocalInput(earliestAllowed());
-      input.max = toLocalInput(now);
-      input.value = toLocalInput(now);
+      input.min = Core.toLocalInput(Core.earliestBackdate());
+      input.max = Core.toLocalInput(now);
+      input.value = Core.toLocalInput(now);
       msg.textContent = '';
       form.hidden = false;
       link.hidden = true;
@@ -468,10 +465,10 @@
       if (save.dataset.pending === 'true' || currentRole !== 'owner') return;
       // datetime-local values parse as local time, which is what we want.
       var when = input.value ? new Date(input.value) : null;
-      if (!when || isNaN(when.getTime())) { msg.textContent = 'Pick a date and time first.'; return; }
-      if (when.getTime() > Date.now() + 60000) { msg.textContent = "That's in the future — pick when you actually did it."; return; }
-      if (when < earliestAllowed()) { msg.textContent = 'You can log up to ' + BACKDATE_MAX_DAYS + ' days back.'; return; }
+      var problem = Core.backdateProblem(when);
+      if (problem) { msg.textContent = problem; return; }
       msg.textContent = '';
+      var day = getDay();
       var at = when.toISOString();
       commitChange(save, function(){
         state.sessions.push({ id: newId(), kind: 'plan', slot: day, at: at, loggedAt: new Date().toISOString(), backdated: true });
@@ -481,9 +478,69 @@
           form.hidden = true;
           link.hidden = false;
           refreshButtons();
+          renderToday();
         });
     });
-  });
+    return wrap;
+  }
+
+  // ---- Today tab: this week at a glance + one big check-in button ----
+  var todayDay = null;   // a day Sean picked instead of the next one up
+  function dayTitle(day){
+    var h = document.querySelector('.day-block[data-day="' + day + '"] .day-head h3');
+    return h ? h.textContent : '';
+  }
+  function renderToday(){
+    var box = document.getElementById('seanToday');
+    if (!box) return;
+    // Don't redraw under someone mid-save or mid-backdate.
+    var busy = box.querySelector('[data-pending="true"]') || box.querySelector('.backdate-form:not([hidden])');
+    var wk = sessionsThisWeek().length;
+    document.getElementById('seanGoal').innerHTML = 'This week: <b>' + wk + ' of 4</b> gym days';
+    document.getElementById('seanWeekStrip').innerHTML = Core.weekStripHtml(state.sessions, function(s){ return iconFor(s.slot); });
+    document.getElementById('seanHi').textContent = currentRole === 'viewer' ? 'Sean’s week' : 'Hi Sean \u{1F44B}';
+    if (window.Board) window.Board.fillMini();
+    if (busy) return;
+
+    var next = nextUpDay();
+    var day = todayDay || next;
+    var canLog = currentRole === 'owner';
+    var opts = DAY_ORDER.map(function(d){
+      return '<option value="' + d + '"' + (d === day ? ' selected' : '') + '>' + iconFor(d) + ' ' + labelFor(d) + ' · ' + Core.escapeHtml(dayTitle(d)) + (d === next ? ' (next up)' : '') + '</option>';
+    }).join('');
+    box.innerHTML =
+      '<div class="next-card">' +
+        '<div class="next-head"><span class="day-tag">' + iconFor(day) + ' ' + labelFor(day) + '</span><div><h3>' + Core.escapeHtml(dayTitle(day)) + '</h3></div></div>' +
+        '<button class="complete-btn today-btn" type="button" id="seanTodayBtn"' + (canLog ? '' : ' disabled') + '><span class="check">✓</span>Log ' + labelFor(day) + ' done</button>' +
+        '<div data-role="todayBackdate"></div>' +
+        (day === next ? '' : '<p class="next-note">You picked a different day than the next one up (' + labelFor(next) + '). That’s fine — the rotation continues from whatever you log.</p>') +
+        '<label class="slot-pick">Doing a different one? <select name="day" id="seanDaySelect"' + (canLog ? '' : ' disabled') + '>' + opts + '</select></label>' +
+        '<a class="plan-link" href="#plan" data-open-day="' + day + '">See ' + labelFor(day) + '’s exercises →</a>' +
+      '</div>';
+    box.querySelector('[data-role="todayBackdate"]').appendChild(makeBackdate(function(){ return todayDay || nextUpDay(); }));
+    box.querySelector('#seanDaySelect').addEventListener('change', function(ev){
+      todayDay = ev.target.value === nextUpDay() ? null : ev.target.value;
+      renderToday();
+    });
+    var tbtn = box.querySelector('#seanTodayBtn');
+    tbtn.addEventListener('click', function(){
+      if (tbtn.disabled || tbtn.dataset.pending === 'true') return;
+      var d = todayDay || nextUpDay();
+      var now = new Date().toISOString();
+      commitChange(tbtn, function(){
+        state.sessions.push({ id: newId(), kind: 'plan', slot: d, at: now, loggedAt: now });
+      }, labelFor(d) + ' saved').then(function(ok){ if (ok) { todayDay = null; renderToday(); } });
+    });
+    // "See Day N's exercises" opens that day's card on the Plan tab.
+    box.querySelector('.plan-link').addEventListener('click', function(){
+      var d = this.getAttribute('data-open-day');
+      var body = document.getElementById('body-' + d);
+      var chev = document.querySelector('[data-toggle="' + d + '"] .chevron');
+      if (body) body.classList.add('open');
+      if (chev) chev.classList.add('open');
+      setTimeout(function(){ var blk = document.querySelector('.day-block[data-day="' + d + '"]'); if (blk) blk.scrollIntoView(); }, 0);
+    });
+  }
 
   // ---- Vertical jump inputs (debounced so it doesn't save on every keystroke) ----
   var vjSaveTimers = {};
